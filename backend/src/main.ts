@@ -16,6 +16,7 @@ import { Fontes } from './fontes';
 import { Consultas } from './consultas';
 import { Assistente } from './assistente/assistente.service';
 import { AssistenteController } from './assistente/assistente.controller';
+import { Chats } from './assistente/chats';
 import { JornadasController } from './jornadas.controller';
 import { CatalogoController } from './catalogo.controller';
 
@@ -44,6 +45,7 @@ class ErrosFilter implements ExceptionFilter {
     Catalogo,
     Consultas,
     Assistente,
+    Chats,
     { provide: APP_GUARD, useClass: ThrottlerGuard },
     { provide: APP_GUARD, useClass: OrigemGuard },
     { provide: APP_GUARD, useClass: AutenticacaoGuard },
