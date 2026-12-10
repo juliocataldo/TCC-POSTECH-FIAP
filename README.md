@@ -131,6 +131,33 @@ Endpoints (todos sob `/api`, sessão em cookie httpOnly):
 | `GET/PUT /preferencias/:jornada` | negócio e técnico |
 | `GET /jornadas/:id/diagnostico` | técnico |
 | `GET /catalogo/metricas`, `POST /catalogo/jornadas/:id/indicadores[/teste]`, `DELETE .../:ind` | técnico |
+| `GET /assistente`, `POST /assistente/perguntas` (10/min), `POST /assistente/respostas/:id/avaliacao` | negócio e técnico |
+
+## Assistente de IA (opcional)
+
+No painel de negócio há um chat: a pessoa pergunta em português ("qual versão do app deixa a
+simulação mais lenta?") e recebe o número, o gráfico ou a comparação de onde ele saiu, uma explicação
+curta e perguntas relacionadas tiradas do catálogo. Prints em `docs/prints/07` a `09`. Arquitetura,
+decisões e riscos em [`docs/assistente-ia.md`](docs/assistente-ia.md).
+
+O modelo não escreve consultas: ele usa ferramentas de um servidor MCP somente leitura sobre o
+catálogo, e o backend valida os parâmetros e monta a consulta.
+
+Para ligar, escolha o provedor no `.env`:
+
+| Provedor | Variáveis |
+| --- | --- |
+| Gemini | `LLM_PROVEDOR=gemini` e `GEMINI_API_KEY` (modelo padrão `gemini-3.8-flash`) |
+| Claude | `LLM_PROVEDOR=anthropic` e `ANTHROPIC_API_KEY` (modelo padrão `claude-opus-5-5`) |
+| Local | `LLM_PROVEDOR=ollama` e `docker compose --profile ia-local up -d`, depois `docker compose exec ollama ollama pull qwen2.5:3b` |
+
+`LLM_MODELO` troca o modelo e `ASSISTENTE_LIMITE_DIA` limita as perguntas por dia. Depois de mudar o
+`.env`, rode `docker compose up -d backend`.
+
+> **Atenção com provedor externo (Gemini ou Claude):** saem da máquina só a pergunta, os nomes dos
+> indicadores do catálogo e números agregados. Nunca texto bruto de logs ou traces, nem dados reais.
+> Este laboratório usa somente dados sintéticos. Para dados reais, use o modelo local ou um contrato
+> com o provedor aprovado pela segurança da informação.
 
 ## Métricas emitidas
 
@@ -172,7 +199,8 @@ Cardinalidade baixa de propósito: 5 etapas x 2 origens x 2 sistemas x 4 versõe
 | Tempo | `grafana/tempo:2.10.11` |
 | OTel Collector | `otel/opentelemetry-collector-contrib:0.166.0` |
 | Gerador | `node:24.24.0-alpine3.24` + OpenTelemetry JS 3.x |
-| Backend | `node:24.24.0-alpine3.24` + NestJS 11 |
+| Backend | `node:24.24.0-alpine3.24` + NestJS 11, MCP SDK 1.32, SDKs `@google/genai` e `@anthropic-ai/sdk` |
+| Modelo local (opcional) | `ollama/ollama:0.40.21` |
 
 Mimir 3.x e Tempo 3.x mudaram de arquitetura; ficamos nas linhas 2.x, que seguem recebendo
 correções, para manter o laboratório simples.
