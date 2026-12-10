@@ -55,9 +55,10 @@ export class Fontes {
     return corpo;
   }
 
-  async promInstantaneo(consulta: string): Promise<Amostra[]> {
+  // tempo: instante da avaliação (unix, s). Sem ele, agora. Usado para janelas fechadas de campanha.
+  async promInstantaneo(consulta: string, tempo?: number): Promise<Amostra[]> {
     const inicio = Date.now();
-    const r = await this.post(`${config.mimirUrl}/api/v1/query`, { query: consulta });
+    const r = await this.post(`${config.mimirUrl}/api/v1/query`, { query: consulta, ...(tempo ? { time: String(tempo) } : {}) });
     const saida: Amostra[] =
       r.data.resultType === 'scalar'
         ? [{ labels: {}, valor: numero(r.data.result[1]) }]
