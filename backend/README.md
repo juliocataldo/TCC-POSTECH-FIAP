@@ -1,12 +1,13 @@
-# Backend (Fase 3, ainda não implementado)
+# Backend e front de negócio (Fase 2)
 
-Serviço fino em Node.js/NestJS que:
+Serviço NestJS que lê o catálogo de jornadas (`../catalogo/jornadas.yaml`), consulta Mimir,
+Tempo e Loki e devolve **apenas agregados**. O front de negócio é estático e fica em `public/`,
+servido pelo próprio backend (mesma origem, sem CORS aberto).
 
-- lê o catálogo de jornadas (`../catalogo/jornadas.yaml`);
-- traduz cada indicador em PromQL, TraceQL ou LogQL;
-- consulta Mimir, Tempo e Loki e devolve **apenas agregados** (nunca eventos individuais);
-- expõe o cartão de custo por jornada.
+- `src/config.ts`: variáveis de ambiente validadas na subida (falha fechada se faltar segredo).
+- `src/auth.ts`: login por perfil, JWT em cookie httpOnly, guards de origem, papel e sessão.
+- `src/fontes.ts`: clientes de Mimir, Loki e Tempo com timeout e erro genérico.
+- `src/catalogo.ts`: catálogo, períodos, filtros, validação e cadastro de indicadores.
+- `src/*.controller.ts`: rotas `/api` (veja a tabela no README da raiz).
 
-Requisitos de segurança já combinados: AuthN/AuthZ em todas as rotas, validação de input
-(nenhuma consulta montada por concatenação de texto vindo do cliente: o cliente escolhe
-indicadores e filtros de uma lista fechada), rate limiting, CORS restrito, helmet, logs sem PII.
+Rodar: `docker compose up -d --build backend` na raiz e abrir http://localhost:8080.

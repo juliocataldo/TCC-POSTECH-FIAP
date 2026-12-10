@@ -1,4 +1,4 @@
-# Observabilidade de negócio — laboratório (Tech Challenge, Fase 1)
+# Observabilidade de negócio — laboratório (Tech Challenge)
 
 Protótipo local que transforma telemetria técnica de um app mobile em respostas de negócio.
 A primeira entrega é a **prova retroativa** do caso que motivou o trabalho: uma campanha que
@@ -21,12 +21,18 @@ OpenTelemetry Collector ── remove atributos de PII, limita memória, faz bat
       Mimir         Loki        Tempo
         └────────────┼────────────┘
                      ▼
-                  Grafana  ──►  painel "Jornada da campanha" (linguagem de negócio)
+         ┌───────────┴───────────┐
+         ▼                       ▼
+      Grafana              backend (NestJS) ◄── catalogo/jornadas.yaml
+  (visão técnica)                │  só agregados
+                                 ▼
+                       front de negócio (http://localhost:8080)
 ```
 
-Fases seguintes (pastas já criadas): `catalogo/` (rascunho do catálogo de jornadas),
-`backend/` (NestJS que traduz o catálogo em PromQL/TraceQL/LogQL e devolve só agregados) e
-`frontend/` (interface de negócio que consome só o backend).
+- **Fase 1:** gerador sintético, LGTM e o painel Grafana com a prova retroativa.
+- **Fase 2:** `catalogo/` (catálogo de jornadas em YAML), `backend/` (NestJS que traduz o
+  catálogo em PromQL/TraceQL/LogQL e devolve só agregados) e o front de negócio, servido pelo
+  próprio backend a partir de `backend/public/`.
 
 ## Como subir
 
@@ -46,6 +52,9 @@ docker compose up -d --build
 
 3. Abra http://localhost:3000, entre com o usuário e a senha do `.env`. O painel
    **Jornada da campanha** abre como página inicial.
+4. Abra http://localhost:8080 para o painel de negócio e entre com o perfil e a chave do `.env`
+   (`CHAVE_NEGOCIO` ou `CHAVE_TECNICO`). Use `localhost`, não `127.0.0.1`: o backend só aceita
+   escrita vinda da origem configurada em `ORIGEM_PERMITIDA`.
 
 Para ver um ciclo completo mais rápido (antes, campanha e correção em 12 minutos):
 
@@ -94,6 +103,35 @@ Filtros: origem (campanha ou orgânico), sistema (Android/iOS) e versão do app.
 O dashboard é gerado por `grafana/gerar-dashboard.mjs`; edite o script e rode
 `node grafana/gerar-dashboard.mjs grafana/dashboards/jornada-campanha.json`.
 
+## Painel de negócio (Fase 2)
+
+Prints em `docs/prints/03` a `06`.
+
+- **Perfil negócio** (marketing/growth): campanha no ar, alertas em linguagem de negócio
+  ("95% dos clientes esperam até 39 s… 1.862 clientes desistiram nos últimos 5 minutos"),
+  indicadores escolhidos pela própria pessoa (salvos por perfil), gráfico conversão × tempo de
+  abertura, funil por etapa e o cartão de custo (recolhido, secundário).
+- **Perfil técnico:** tudo acima, mais o diagnóstico (rotas lentas no Tempo, contagem de crashes e
+  de consultas lentas no Loki) e o cadastro de indicadores no catálogo.
+
+Fluxo de cadastro: o técnico escreve uma consulta PromQL sobre métricas `app_*` usando os
+marcadores `{{filtros}}` e `{{periodo}}`, clica em **Testar** (o backend valida e roda no Mimir) e
+depois em **Cadastrar**. O indicador aparece para o negócio em "Escolher indicadores", marcado
+como *novo*. Indicadores cadastrados ficam no volume `backend-data`, não no YAML.
+
+Os preços do cartão de custo são **hipotéticos** (`catalogo/jornadas.yaml`, bloco `custo`):
+troque pelos valores do contrato antes de usar em decisão.
+
+Endpoints (todos sob `/api`, sessão em cookie httpOnly):
+
+| Método e rota | Perfil |
+| --- | --- |
+| `POST/DELETE/GET /sessao` | público (login com limite de 5/min) |
+| `GET /jornadas`, `/jornadas/:id`, `/:id/funil`, `/:id/indicadores/:ind`, `/:id/alertas`, `/:id/custo` | negócio e técnico |
+| `GET/PUT /preferencias/:jornada` | negócio e técnico |
+| `GET /jornadas/:id/diagnostico` | técnico |
+| `GET /catalogo/metricas`, `POST /catalogo/jornadas/:id/indicadores[/teste]`, `DELETE .../:ind` | técnico |
+
 ## Métricas emitidas
 
 | Métrica (no Mimir) | Tipo | Labels |
@@ -113,6 +151,16 @@ Cardinalidade baixa de propósito: 5 etapas x 2 origens x 2 sistemas x 4 versõe
 - Senha do Grafana só no `.env` (fora do git); sem login anônimo, sem cadastro aberto, sem telemetria do Grafana.
 - O Collector apaga atributos de identificação pessoal (`enduser.id`, `user.email`, `client.address` etc.) antes de qualquer backend: defesa em profundidade para LGPD.
 - Dependências do gerador com versão exata e `npm audit` sem vulnerabilidades na data da criação.
+- Backend: JWT HS256 com algoritmo fixado, `iss`, `aud` e expiração de 8 h, em cookie httpOnly e
+  SameSite=Strict; chaves comparadas em tempo constante; papéis checados no servidor; rate limit
+  global e mais apertado no login; escrita só da origem permitida; CORS restrito; helmet com CSP
+  sem inline; erros sem stack trace; `npm audit` sem vulnerabilidades.
+- O cliente nunca manda texto de consulta: escolhe indicador, período (lista fechada) e filtros,
+  que são validados por regex e contra os valores que existem no Mimir. Consultas cadastradas pelo
+  técnico passam por lista de funções permitidas, só métricas `app_*`, sem `__name__`, e precisam
+  devolver uma única série (só agregados).
+- O backend também roda sem root, com filesystem somente leitura, sem capabilities e com porta só
+  em `127.0.0.1:8080`. Em produção, sirva atrás de TLS e ligue `COOKIE_SEGURO=true` (HSTS e cookie Secure).
 
 ## Versões
 
@@ -124,6 +172,7 @@ Cardinalidade baixa de propósito: 5 etapas x 2 origens x 2 sistemas x 4 versõe
 | Tempo | `grafana/tempo:2.10.11` |
 | OTel Collector | `otel/opentelemetry-collector-contrib:0.166.0` |
 | Gerador | `node:24.24.0-alpine3.24` + OpenTelemetry JS 3.x |
+| Backend | `node:24.24.0-alpine3.24` + NestJS 11 |
 
 Mimir 3.x e Tempo 3.x mudaram de arquitetura; ficamos nas linhas 2.x, que seguem recebendo
 correções, para manter o laboratório simples.
