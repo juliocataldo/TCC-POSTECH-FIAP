@@ -130,17 +130,17 @@ function simularSessao(fase) {
     if (crash) {
       const instante = Math.random() * ttfd;
       mCrash.add(1, attrs);
-      passos.push({ etapa, lenta, inicio: t, duracao: instante, resultado: 'crash' });
+      passos.push({ etapa, lenta, ttfd, inicio: t, duracao: instante, resultado: 'crash' });
       break;
     }
     if (i > 0 && paciencia < ttfd) {
       mAbandono.add(1, attrs);
-      passos.push({ etapa, lenta, inicio: t, duracao: paciencia, resultado: 'abandono' });
+      passos.push({ etapa, lenta, ttfd, inicio: t, duracao: paciencia, resultado: 'abandono' });
       break;
     }
     mTtfd.record(ttfd, attrs);
     mEtapa.add(1, attrs);
-    passos.push({ etapa, lenta, inicio: t, duracao: ttfd, resultado: 'exibida' });
+    passos.push({ etapa, lenta, ttfd, inicio: t, duracao: ttfd, resultado: 'exibida' });
     t += ttfd + lognormal(etapa.tempoNaTela, 0.5);
   }
 
@@ -195,7 +195,8 @@ function emitirChamadaApi(p, ctxTela, ms) {
   const rota = p.etapa.rota;
   if (!rota) return;
   const inicio = p.inicio + 0.15;
-  const duracaoApi = Math.max(p.etapa.ttfdMediana * 0.4, (p.lenta ? p.duracao : Math.min(p.duracao, 2)) - 0.3);
+  // O backend segue processando mesmo depois que o cliente desiste: a duração vem do TTFD real.
+  const duracaoApi = Math.max(p.etapa.ttfdMediana * 0.4, (p.lenta ? p.ttfd : Math.min(p.ttfd, 2)) - 0.3);
   const fimApi = inicio + duracaoApi;
   const cliente = tracerApp.startSpan(
     `GET ${p.lenta ? rota.lenta : rota.normal}`,
@@ -231,7 +232,8 @@ function emitirChamadaApi(p, ctxTela, ms) {
     });
   }
   servidor.end(ms(fimApi - 0.05));
-  cliente.end(ms(fimApi));
+  // Se o cliente desistiu, o app cancela a chamada; o servidor continua.
+  cliente.end(ms(Math.min(fimApi, p.inicio + p.duracao)));
 }
 
 // ---------- Laço principal ----------

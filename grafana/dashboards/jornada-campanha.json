@@ -154,7 +154,7 @@
     {
       "id": 2,
       "type": "stat",
-      "title": "Clientes que abriram o app",
+      "title": "Abriram o app",
       "description": "Sessões que chegaram a exibir a primeira tela no período.",
       "datasource": {
         "type": "prometheus",
@@ -214,7 +214,7 @@
     {
       "id": 3,
       "type": "stat",
-      "title": "Compras concluídas",
+      "title": "Compras",
       "description": "Clientes que chegaram ao fim da jornada no período.",
       "datasource": {
         "type": "prometheus",
@@ -334,7 +334,7 @@
     {
       "id": 5,
       "type": "stat",
-      "title": "Clientes que desistiram esperando a tela 2",
+      "title": "Desistiram esperando a tela 2",
       "description": "Clientes que saíram do app enquanto a tela de simulação ainda carregava. É perda com causa técnica, não de interesse.",
       "datasource": {
         "type": "prometheus",
@@ -402,7 +402,7 @@
     {
       "id": 6,
       "type": "stat",
-      "title": "Sessões sem crash",
+      "title": "Sem crash",
       "description": "Percentual de sessões que terminaram sem o app fechar sozinho.",
       "datasource": {
         "type": "prometheus",
@@ -530,8 +530,8 @@
         "overrides": [
           {
             "matcher": {
-              "id": "byFrameRefID",
-              "options": "A"
+              "id": "byName",
+              "options": "Clientes que seguem da tela 1 para a tela 2 (%)"
             },
             "properties": [
               {
@@ -553,8 +553,8 @@
           },
           {
             "matcher": {
-              "id": "byFrameRefID",
-              "options": "B"
+              "id": "byName",
+              "options": "Tempo de abertura da tela 2, p95 (s)"
             },
             "properties": [
               {
@@ -669,9 +669,9 @@
             },
             "renameByName": {
               "etapa": "Etapa",
-              "Value #A": "Clientes que viram a tela",
-              "Value #B": "Desistiram esperando a tela",
-              "Value #C": "Tempo de abertura p95"
+              "Value #A": "Viram a tela",
+              "Value #B": "Desistiram esperando",
+              "Value #C": "Abertura p95"
             }
           }
         },
@@ -739,7 +739,7 @@
           {
             "matcher": {
               "id": "byName",
-              "options": "Tempo de abertura p95"
+              "options": "Abertura p95"
             },
             "properties": [
               {
@@ -782,7 +782,7 @@
           {
             "matcher": {
               "id": "byName",
-              "options": "Desistiram esperando a tela"
+              "options": "Desistiram esperando"
             },
             "properties": [
               {

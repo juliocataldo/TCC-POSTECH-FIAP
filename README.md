@@ -83,6 +83,8 @@ ele desiste enquanto ela carrega. Os parâmetros ficam em `gerador-sintetico/src
 
 ## O que o painel mostra
 
+Prints de um ciclo completo em `docs/prints/` (`01-prova-retroativa.png` e `02-painel-completo.png`).
+
 - **Resumo:** clientes que abriram o app, compras, conversão, clientes que desistiram esperando a tela 2, sessões sem crash.
 - **Prova retroativa:** % que segue da tela 1 para a tela 2 lado a lado com o tempo de abertura da tela 2; funil por tela com tempo p95; tempo por versão do app; clientes perdidos por origem.
 - **Diagnóstico técnico:** traces das chamadas lentas (até a consulta ao banco), logs de crash e de consulta lenta, crashes por versão.

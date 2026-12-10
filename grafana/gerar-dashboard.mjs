@@ -71,8 +71,8 @@ const panels = [
         'As marcações verticais indicam as fases da simulação: antes, campanha + release 5.3.0, correção 5.3.1.',
     },
   }),
-  stat('Clientes que abriram o app', 'Sessões que chegaram a exibir a primeira tela no período.', `sum(increase(app_jornada_etapa_total{etapa="1_abertura_app", ${F}}[$__range]))`, { h: 4, w: 5, x: 0, y: 3 }, 'short'),
-  stat('Compras concluídas', 'Clientes que chegaram ao fim da jornada no período.', `sum(increase(app_jornada_etapa_total{etapa="5_compra", ${F}}[$__range]))`, { h: 4, w: 5, x: 5, y: 3 }, 'short'),
+  stat('Abriram o app', 'Sessões que chegaram a exibir a primeira tela no período.', `sum(increase(app_jornada_etapa_total{etapa="1_abertura_app", ${F}}[$__range]))`, { h: 4, w: 5, x: 0, y: 3 }, 'short'),
+  stat('Compras', 'Clientes que chegaram ao fim da jornada no período.', `sum(increase(app_jornada_etapa_total{etapa="5_compra", ${F}}[$__range]))`, { h: 4, w: 5, x: 5, y: 3 }, 'short'),
   stat(
     'Conversão da jornada',
     'Compras concluídas ÷ clientes que abriram o app.',
@@ -82,7 +82,7 @@ const panels = [
     { decimals: 1 },
   ),
   stat(
-    'Clientes que desistiram esperando a tela 2',
+    'Desistiram esperando a tela 2',
     'Clientes que saíram do app enquanto a tela de simulação ainda carregava. É perda com causa técnica, não de interesse.',
     `sum(increase(app_tela_abandono_total{etapa="3_tela_simulacao", ${F}}[$__range]))`,
     { h: 4, w: 5, x: 15, y: 3 },
@@ -90,7 +90,7 @@ const panels = [
     { thresholds: { mode: 'absolute', steps: [{ color: 'green', value: null }, { color: 'orange', value: 50 }, { color: 'red', value: 200 }] } },
   ),
   stat(
-    'Sessões sem crash',
+    'Sem crash',
     'Percentual de sessões que terminaram sem o app fechar sozinho.',
     `1 - sum(increase(app_crash_total{${F}}[$__range])) / sum(increase(app_sessao_inicio_total{${F}}[$__range]))`,
     { h: 4, w: 4, x: 20, y: 3 },
@@ -110,9 +110,9 @@ const panels = [
     'percentunit',
     {
       overrides: [
-        { matcher: { id: 'byFrameRefID', options: 'A' }, properties: [{ id: 'color', value: { mode: 'fixed', fixedColor: 'blue' } }, { id: 'max', value: 1 }, { id: 'custom.axisLabel', value: 'Clientes que seguem' }] },
+        { matcher: { id: 'byName', options: 'Clientes que seguem da tela 1 para a tela 2 (%)' }, properties: [{ id: 'color', value: { mode: 'fixed', fixedColor: 'blue' } }, { id: 'max', value: 1 }, { id: 'custom.axisLabel', value: 'Clientes que seguem' }] },
         {
-          matcher: { id: 'byFrameRefID', options: 'B' },
+          matcher: { id: 'byName', options: 'Tempo de abertura da tela 2, p95 (s)' },
           properties: [
             { id: 'unit', value: 's' },
             { id: 'decimals', value: 1 },
@@ -143,7 +143,7 @@ const panels = [
         options: {
           excludeByName: { Time: true },
           indexByName: { etapa: 0, 'Value #A': 1, 'Value #B': 2, 'Value #C': 3 },
-          renameByName: { etapa: 'Etapa', 'Value #A': 'Clientes que viram a tela', 'Value #B': 'Desistiram esperando a tela', 'Value #C': 'Tempo de abertura p95' },
+          renameByName: { etapa: 'Etapa', 'Value #A': 'Viram a tela', 'Value #B': 'Desistiram esperando', 'Value #C': 'Abertura p95' },
         },
       },
       { id: 'sortBy', options: { sort: [{ field: 'Etapa' }] } },
@@ -153,7 +153,7 @@ const panels = [
       overrides: [
         { matcher: { id: 'byName', options: 'Etapa' }, properties: [{ id: 'mappings', value: mapEtapas }, { id: 'custom.width', value: 260 }] },
         {
-          matcher: { id: 'byName', options: 'Tempo de abertura p95' },
+          matcher: { id: 'byName', options: 'Abertura p95' },
           properties: [
             { id: 'unit', value: 's' },
             { id: 'decimals', value: 1 },
@@ -162,7 +162,7 @@ const panels = [
           ],
         },
         {
-          matcher: { id: 'byName', options: 'Desistiram esperando a tela' },
+          matcher: { id: 'byName', options: 'Desistiram esperando' },
           properties: [
             { id: 'custom.cellOptions', value: { type: 'color-text' } },
             { id: 'thresholds', value: { mode: 'absolute', steps: [{ color: 'text', value: null }, { color: 'red', value: 50 }] } },
