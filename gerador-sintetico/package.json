@@ -1,0 +1,24 @@
+{
+  "name": "gerador-sintetico",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Gera telemetria OpenTelemetry SINTÉTICA de uma campanha em app mobile (sem dados reais, sem PII).",
+  "type": "module",
+  "main": "src/index.js",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "start": "node src/index.js"
+  },
+  "dependencies": {
+    "@opentelemetry/api": "1.10.0",
+    "@opentelemetry/exporter-logs-otlp-proto": "0.302.0",
+    "@opentelemetry/exporter-metrics-otlp-proto": "0.302.0",
+    "@opentelemetry/exporter-trace-otlp-proto": "0.302.0",
+    "@opentelemetry/resources": "3.1.2",
+    "@opentelemetry/sdk-logs": "3.1.2",
+    "@opentelemetry/sdk-metrics": "3.1.2",
+    "@opentelemetry/sdk-trace": "3.1.2"
+  }
+}

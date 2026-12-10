@@ -1,0 +1,121 @@
+# Laboratório local de observabilidade de negócio (Fase 1).
+# - Somente DADOS SINTÉTICOS. Nunca aponte este ambiente para dados de produção.
+# - Imagens com versão fixada; portas publicadas apenas em 127.0.0.1.
+# - Segredos vêm do arquivo .env (fora do git). Veja .env.example.
+name: obs-negocio
+
+x-hardening: &hardening
+  restart: unless-stopped
+  security_opt:
+    - no-new-privileges:true
+  logging:
+    driver: local
+    options:
+      max-size: "10m"
+      max-file: "3"
+
+services:
+  # O Tempo roda como UID 10001; o volume nomeado nasce como root.
+  tempo-init:
+    image: busybox:1.37.0
+    user: root
+    command: ["chown", "-R", "10001:10001", "/var/tempo"]
+    volumes:
+      - tempo-data:/var/tempo
+    restart: "no"
+
+  tempo:
+    <<: *hardening
+    image: grafana/tempo:2.10.11
+    command: ["-config.file=/etc/tempo/tempo.yaml"]
+    volumes:
+      - ./tempo/tempo.yaml:/etc/tempo/tempo.yaml:ro
+      - tempo-data:/var/tempo
+    depends_on:
+      tempo-init:
+        condition: service_completed_successfully
+
+  loki:
+    <<: *hardening
+    image: grafana/loki:3.7.11
+    command: ["-config.file=/etc/loki/loki.yaml"]
+    volumes:
+      - ./loki/loki.yaml:/etc/loki/loki.yaml:ro
+      - loki-data:/loki
+
+  mimir:
+    <<: *hardening
+    image: grafana/mimir:2.17.12
+    command: ["-config.file=/etc/mimir/mimir.yaml"]
+    volumes:
+      - ./mimir/mimir.yaml:/etc/mimir/mimir.yaml:ro
+      - mimir-data:/data
+
+  otel-collector:
+    <<: *hardening
+    image: otel/opentelemetry-collector-contrib:0.166.0
+    command: ["--config=/etc/otelcol/config.yaml"]
+    volumes:
+      - ./otel-collector/config.yaml:/etc/otelcol/config.yaml:ro
+    ports:
+      # OTLP exposto só no localhost, para testar emissores fora do compose.
+      - "127.0.0.1:4317:4317"
+      - "127.0.0.1:4318:4318"
+    depends_on:
+      - tempo
+      - loki
+      - mimir
+
+  grafana:
+    <<: *hardening
+    image: grafana/grafana:12.4.17
+    environment:
+      GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER:-admin}
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?Defina GRAFANA_ADMIN_PASSWORD no arquivo .env}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_AUTH_ANONYMOUS_ENABLED: "false"
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+      GF_ANALYTICS_CHECK_FOR_PLUGIN_UPDATES: "false"
+      GF_NEWS_NEWS_FEED_ENABLED: "false"
+      GF_SECURITY_COOKIE_SAMESITE: strict
+      GF_SECURITY_DISABLE_GRAVATAR: "true"
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /var/lib/grafana/dashboards/jornada-campanha.json
+    volumes:
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - grafana-data:/var/lib/grafana
+    ports:
+      - "127.0.0.1:3000:3000"
+    depends_on:
+      - mimir
+      - loki
+      - tempo
+
+  gerador:
+    <<: *hardening
+    build:
+      context: ./gerador-sintetico
+      secrets:
+        - corp_ca
+    read_only: true
+    cap_drop: ["ALL"]
+    environment:
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4318
+      SESSOES_POR_SEGUNDO: ${SESSOES_POR_SEGUNDO:-6}
+      CICLO_MINUTOS: ${CICLO_MINUTOS:-30}
+      TRACE_AMOSTRAGEM: ${TRACE_AMOSTRAGEM:-0.1}
+    depends_on:
+      - otel-collector
+
+secrets:
+  # Opcional: CA raiz do proxy TLS corporativo, usada só no build do gerador.
+  # Sem CORP_CA_FILE, aponta para um arquivo vazio e o build segue normal.
+  corp_ca:
+    file: ${CORP_CA_FILE:-./gerador-sintetico/.sem-ca}
+
+volumes:
+  tempo-data:
+  loki-data:
+  mimir-data:
+  grafana-data:

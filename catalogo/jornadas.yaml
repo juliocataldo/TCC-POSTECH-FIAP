@@ -1,0 +1,41 @@
+# RASCUNHO do catálogo de jornadas (consumido pelo backend na Fase 3).
+# Liga a linguagem do negócio (jornada, etapa, campanha) aos sinais técnicos.
+# O time técnico cadastra métricas aqui; o negócio escolhe o que acompanhar.
+# Dados de laboratório: nomes e números são sintéticos.
+versao: 1
+jornadas:
+  - id: campanha-app-varejo
+    nome: Jornada da campanha no app
+    dono_negocio: marketing-growth
+    dono_tecnico: sre
+    app: app-mobile
+    etapas:
+      - { id: 1_abertura_app,   nome: "Abertura do app" }
+      - { id: 2_tela_oferta,    nome: "Tela de oferta (tela 1)" }
+      - { id: 3_tela_simulacao, nome: "Tela de simulação (tela 2)", servicos: [api-ofertas] }
+      - { id: 4_cadastro,       nome: "Cadastro" }
+      - { id: 5_compra,         nome: "Compra concluída" }
+    filtros: [campanha, os, versao_app]
+    indicadores:
+      - id: clientes_por_etapa
+        pergunta: "Quantos clientes chegaram a cada etapa?"
+        tipo: promql
+        consulta: sum by (etapa) (increase(app_jornada_etapa_total{ {{filtros}} }[{{periodo}}]))
+      - id: desistencia_esperando_tela
+        pergunta: "Quantos clientes desistiram esperando uma tela carregar?"
+        tipo: promql
+        consulta: sum by (etapa) (increase(app_tela_abandono_total{ {{filtros}} }[{{periodo}}]))
+      - id: tempo_abertura_tela_p95
+        pergunta: "Quanto tempo a tela leva para ficar utilizável (95% dos clientes)?"
+        tipo: promql
+        unidade: segundos
+        consulta: histogram_quantile(0.95, sum by (etapa, le) (increase(app_tela_ttfd_seconds_bucket{ {{filtros}} }[{{periodo}}])))
+      - id: sessoes_sem_crash
+        pergunta: "Qual o percentual de sessões sem crash?"
+        tipo: promql
+        consulta: 1 - sum(increase(app_crash_total{ {{filtros}} }[{{periodo}}])) / sum(increase(app_sessao_inicio_total{ {{filtros}} }[{{periodo}}]))
+      - id: chamadas_lentas_backend
+        pergunta: "Quais chamadas do backend deixam a tela lenta?"
+        tipo: traceql
+        publico: tecnico
+        consulta: '{resource.service.name="api-ofertas" && kind=server && duration > 10s}'

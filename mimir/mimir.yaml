@@ -1,0 +1,54 @@
+# Mimir monolítico, armazenamento em disco local: só para laboratório.
+multitenancy_enabled: false
+usage_stats:
+  enabled: false
+server:
+  http_listen_port: 9009
+  grpc_listen_port: 9095
+  log_level: warn
+common:
+  storage:
+    backend: filesystem
+    filesystem:
+      dir: /data/storage
+blocks_storage:
+  storage_prefix: blocks
+  tsdb:
+    dir: /data/tsdb
+  bucket_store:
+    sync_dir: /data/tsdb-sync
+ruler_storage:
+  storage_prefix: ruler
+alertmanager_storage:
+  storage_prefix: alertmanager
+compactor:
+  data_dir: /data/compactor
+  sharding_ring:
+    kvstore:
+      store: inmemory
+distributor:
+  ring:
+    instance_addr: 127.0.0.1
+    kvstore:
+      store: inmemory
+ingester:
+  ring:
+    instance_addr: 127.0.0.1
+    kvstore:
+      store: inmemory
+    replication_factor: 1
+store_gateway:
+  sharding_ring:
+    replication_factor: 1
+    kvstore:
+      store: inmemory
+ruler:
+  ring:
+    kvstore:
+      store: inmemory
+limits:
+  compactor_blocks_retention_period: 72h
+  # Sufixos padrão Prometheus (_total, _seconds): PromQL sem avisos e nomes claros.
+  otel_metric_suffixes_enabled: true
+  # Atributos de recurso OTel promovidos a label (o resto fica em target_info).
+  promote_otel_resource_attributes: "service.name,deployment.environment.name"
