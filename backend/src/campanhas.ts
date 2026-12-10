@@ -18,6 +18,8 @@ export type Canal = (typeof CANAIS)[number];
 const MAX_CAMPANHAS = 200;
 const MAX_DIAS = 90;
 const RETENCAO_HORAS = 72; // retenção do Mimir no laboratório (mimir/mimir.yaml)
+// Números em texto no formato brasileiro (vírgula decimal).
+const br = (v: number | null | undefined) => (v == null ? '—' : v.toLocaleString('pt-BR', { maximumFractionDigits: 1 }));
 const DIAS = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
 
 export interface DadosCampanha {
@@ -170,9 +172,9 @@ export class Campanhas implements OnModuleInit {
         let diagnostico: string;
         if (causa && melhor != null && causa.abertura_p95 > melhor * 2) {
           diagnostico =
-            `Causa técnica provável: na ${nome}, a ${causa.nome.toLowerCase()} abriu em ${causa.abertura_p95} s para 95% dos clientes, ` +
-            `contra ${melhor} s na melhor campanha` +
-            (causa.desistencia_por_100 != null ? `; ${causa.desistencia_por_100} de cada 100 clientes desistiram esperando` : '') +
+            `Causa técnica provável: na ${nome}, a ${causa.nome.toLowerCase()} abriu em ${br(causa.abertura_p95)} s para 95% dos clientes, ` +
+            `contra ${br(melhor)} s na melhor campanha` +
+            (causa.desistencia_por_100 != null ? `; ${br(causa.desistencia_por_100)} de cada 100 clientes desistiram esperando` : '') +
             (causa.versao_mais_lenta ? `. A lentidão se concentra na versão ${causa.versao_mais_lenta} do app.` : '.');
         } else if (causa) {
           diagnostico = causa.texto;
@@ -256,7 +258,8 @@ export class Campanhas implements OnModuleInit {
     const totalCrashes = crashes[0]?.valor ?? 0;
 
     // Causa provável: a etapa mais acima do limite de abertura; e a versão em que ela é mais lenta.
-    const pior = funil.filter((e) => e.lenta).sort((a, b) => (b.abertura_p95 ?? 0) / limite - (a.abertura_p95 ?? 0) / limite)[0];
+    // Só conta como causa uma tela bem acima do limite (o dobro), para não acusar variação normal.
+    const pior = funil.filter((e) => (e.abertura_p95 ?? 0) > limite * 2).sort((a, b) => (b.abertura_p95 ?? 0) / limite - (a.abertura_p95 ?? 0) / limite)[0];
     let causa: Visao['causa_provavel'] = null;
     if (pior) {
       const porVersaoP95 = await q(
@@ -271,8 +274,8 @@ export class Campanhas implements OnModuleInit {
         versao_mais_lenta: lentaVersao?.labels.versao_app ?? null,
         p95_versao_mais_lenta: arred(lentaVersao?.valor ?? null, 1),
         texto:
-          `A ${pior.nome.toLowerCase()} abriu em ${pior.abertura_p95} s para 95% dos clientes (o normal é até ${limite} s)` +
-          (pior.desistencia_por_100 != null ? ` e ${pior.desistencia_por_100} de cada 100 desistiram esperando` : '') +
+          `A ${pior.nome.toLowerCase()} abriu em ${br(pior.abertura_p95)} s para 95% dos clientes (o normal é até ${limite} s)` +
+          (pior.desistencia_por_100 != null ? ` e ${br(pior.desistencia_por_100)} de cada 100 desistiram esperando` : '') +
           (lentaVersao ? `, principalmente na versão ${lentaVersao.labels.versao_app}.` : '.'),
       };
     }

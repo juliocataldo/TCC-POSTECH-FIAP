@@ -872,7 +872,7 @@ $('#comparar-campanhas').addEventListener('click', async () => {
     const validos = valores.filter((x) => x != null);
     const melhor = validos.length > 1 ? (bom === 'maior' ? Math.max(...validos) : Math.min(...validos)) : null;
     const pior = validos.length > 1 ? (bom === 'maior' ? Math.min(...validos) : Math.max(...validos)) : null;
-    const relevante = melhor != null && Math.abs(melhor - pior) > Math.abs(melhor) * 0.15;
+    const relevante = !!bom && melhor != null && Math.abs(melhor - pior) > Math.abs(melhor) * 0.15;
     corpo.append(el('tr', {}, el('td', { text: rotulo }), ...valores.map((x) =>
       el('td', { class: `num ${relevante && x === pior ? 'pior' : ''} ${relevante && x === melhor ? 'melhor' : ''}`, text: fmtV(x) }))));
   };
