@@ -12,6 +12,7 @@ import { Catalogo } from '../catalogo';
 import { Consultas } from '../consultas';
 import { RegistroConsulta, rastroConsultas } from '../fontes';
 import { mascararPii } from './chats';
+import { Campanhas } from '../campanhas';
 import { criarServidorMcp } from './mcp-catalogo';
 import { Ferramenta, Passo, Provedor, ProvedorClaude, ProvedorGemini, ProvedorOllama, ResultadoFerramenta } from './provedores';
 
@@ -21,7 +22,7 @@ Você responde a pessoas de marketing, growth e produto sobre as jornadas do app
 
 Regras:
 1. Todo número da resposta precisa ter vindo de uma ferramenta chamada nesta conversa. Nunca estime, arredonde por conta própria nem invente valores.
-2. Antes de responder, consulte os dados: em geral listar_indicadores e depois consultar_indicador, comparar_indicador, consultar_funil ou alertas_ativos. Quando a pergunta for sobre um número que existe como indicador, use consultar_indicador (ele traz o gráfico para a pessoa).
+2. Antes de responder, consulte os dados: em geral listar_indicadores e depois consultar_indicador, comparar_indicador, consultar_funil ou alertas_ativos. Quando a pergunta for sobre um número que existe como indicador, use consultar_indicador (ele traz o gráfico para a pessoa). Para o resultado de uma campanha cadastrada ou para comparar campanhas (inclusive as já encerradas, com snapshot), use listar_campanhas e depois consultar_campanha ou comparar_campanhas.
 3. Responda em português do Brasil, em no máximo 3 frases curtas, em linguagem de negócio (clientes, telas, campanha, versão do app). Não mostre consultas, nomes de métricas, JSON nem jargão técnico.
 4. Quando a causa for técnica, como uma tela lenta, diga o impacto em clientes e que o time técnico tem o diagnóstico no painel.
 5. Se a pergunta não puder ser respondida com as ferramentas, diga isso em uma frase e cite um exemplo do que dá para perguntar.
@@ -35,6 +36,9 @@ const NOMES_AMIGAVEIS: Record<string, string> = {
   comparar_indicador: 'comparação',
   consultar_funil: 'funil por etapa',
   alertas_ativos: 'alertas da campanha',
+  listar_campanhas: 'campanhas cadastradas',
+  consultar_campanha: 'resultado da campanha',
+  comparar_campanhas: 'comparação de campanhas',
 };
 
 export interface Resposta {
@@ -80,11 +84,11 @@ export class Assistente implements OnModuleInit, OnModuleDestroy {
   private uso = { dia: '', perguntas: 0 };
   private readonly auditoria = join(config.dadosDir, 'auditoria-assistente.jsonl');
 
-  constructor(private readonly catalogo: Catalogo, private readonly consultas: Consultas) {}
+  constructor(private readonly catalogo: Catalogo, private readonly consultas: Consultas, private readonly campanhas: Campanhas) {}
 
   async onModuleInit() {
     // Servidor MCP e cliente MCP ligados em memória: o orquestrador só enxerga o que o servidor expõe.
-    this.servidor = criarServidorMcp(this.catalogo, this.consultas);
+    this.servidor = criarServidorMcp(this.catalogo, this.consultas, this.campanhas);
     const [lado1, lado2] = InMemoryTransport.createLinkedPair();
     this.cliente = new Client({ name: 'orquestrador-assistente', version: '1.0.0' });
     await Promise.all([this.servidor.connect(lado1), this.cliente.connect(lado2)]);
@@ -248,7 +252,11 @@ export class Assistente implements OnModuleInit, OnModuleDestroy {
     }
   }
 
-  private montar(jornadaId: string, pergunta: string, texto: string, resultados: Record<string, any>[], usadas: string[], modelo: string): Resposta {
+  private montar(jornadaId: string, pergunta: string, texto: string, brutos: Record<string, any>[], usadas: string[], modelo: string): Resposta {
+    // A comparação de campanhas vira comparações comuns (barras por campanha) para o cartão.
+    const resultados = brutos.flatMap((r) =>
+      r.tipo === 'comparacao_campanhas' ? (r.comparacoes as any[]).map((c) => ({ tipo: 'comparacao', ...c })) : [r],
+    );
     const ind = [...resultados].reverse().find((r) => r.tipo === 'indicador' && r.valor != null);
     const comp = [...resultados].reverse().find((r) => r.tipo === 'comparacao');
     const j = this.catalogo.jornada(jornadaId);

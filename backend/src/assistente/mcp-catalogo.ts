@@ -9,6 +9,7 @@ import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
 import { Catalogo, PERIODOS } from '../catalogo';
 import { arred, Consultas, formatar } from '../consultas';
+import { Campanhas } from '../campanhas';
 
 const PERIODO = z
   .enum(Object.keys(PERIODOS) as [string, ...string[]])
@@ -38,7 +39,7 @@ async function protegido(fn: () => Promise<Resultado>): Promise<Resultado> {
   }
 }
 
-export function criarServidorMcp(catalogo: Catalogo, consultas: Consultas): McpServer {
+export function criarServidorMcp(catalogo: Catalogo, consultas: Consultas, campanhas: Campanhas): McpServer {
   const servidor = new McpServer({ name: 'catalogo-jornadas', version: '1.0.0' }, { capabilities: { tools: {} } });
 
   servidor.registerTool(
@@ -168,6 +169,97 @@ export function criarServidorMcp(catalogo: Catalogo, consultas: Consultas): McpS
         const j = catalogo.jornada(jornada);
         const f = await catalogo.lerFiltros(j, filtros ?? {});
         return ok({ tipo: 'alertas', ...(await consultas.alertas(j, f)) });
+      }),
+  );
+
+  // ---------- Campanhas cadastradas pelo negócio (leitura) ----------
+  const CAMPANHA_ID = z.string().uuid().describe('Identificador da campanha (veja listar_campanhas).');
+
+  servidor.registerTool(
+    'listar_campanhas',
+    {
+      description: 'Lista as campanhas cadastradas pelo negócio numa jornada: nome, canal, período, status (planejada, ativa, terminada ou encerrada) e se já tem snapshot congelado.',
+      inputSchema: { jornada: JORNADA },
+      annotations: SO_LEITURA,
+    },
+    async ({ jornada }) =>
+      protegido(async () => {
+        catalogo.jornada(jornada);
+        const lista = campanhas.listar(jornada).map((c) => ({
+          id: c.id, nome: c.nome, etiqueta: c.etiqueta, canal: c.canal, inicio: c.inicio, fim: c.fim, status: c.status, tem_snapshot: c.tem_snapshot,
+        }));
+        return ok({ tipo: 'campanhas', campanhas: lista });
+      }),
+  );
+
+  servidor.registerTool(
+    'consultar_campanha',
+    {
+      description:
+        'Resultado de uma campanha no período dela: sessões, conversão, crashes por mil sessões, funil por etapa (desistência e tempo de abertura), mix de versão, sistema e dia da semana, e a causa técnica provável. Campanhas encerradas devolvem o snapshot congelado.',
+      inputSchema: { campanha_id: CAMPANHA_ID },
+      annotations: SO_LEITURA,
+    },
+    async ({ campanha_id }) =>
+      protegido(async () => {
+        const { campanha, visao, congelada } = await campanhas.visao(campanha_id);
+        return ok({
+          tipo: 'funil',
+          campanha: campanha.nome,
+          congelada,
+          janela: visao.janela,
+          sessoes: visao.sessoes,
+          conversao: visao.conversao,
+          crashes_por_mil_sessoes: visao.crashes_por_mil_sessoes,
+          mix_versao: visao.mix_versao,
+          mix_sistema: visao.mix_sistema,
+          mix_dia_semana: visao.mix_dia_semana,
+          causa_provavel: visao.causa_provavel?.texto ?? null,
+          limite_abertura_segundos: visao.limite_abertura_segundos,
+          etapas: visao.funil.map((e) => ({
+            nome: e.nome, clientes: e.clientes, desistiram_esperando: e.desistiram, desistencia_por_100: e.desistencia_por_100, abertura_p95_segundos: e.abertura_p95,
+          })),
+        });
+      }),
+  );
+
+  servidor.registerTool(
+    'comparar_campanhas',
+    {
+      description:
+        'Compara de 2 a 6 campanhas da mesma jornada, normalizado por volume (conversão, desistência por 100 clientes, crashes por mil sessões, tempo de abertura), com mix de versão, sistema e dia da semana e o diagnóstico da causa técnica provável de cada uma.',
+      inputSchema: { campanha_ids: z.array(CAMPANHA_ID).min(2).max(6) },
+      annotations: SO_LEITURA,
+    },
+    async ({ campanha_ids }) =>
+      protegido(async () => {
+        const r = await campanhas.comparar(campanha_ids);
+        // Etapa mais crítica entre as campanhas: a de maior tempo de abertura em alguma delas.
+        const etapas = r.campanhas[0]?.funil.map((e) => e.id) ?? [];
+        const critica = etapas
+          .map((id) => ({ id, max: Math.max(...r.campanhas.map((c) => c.funil.find((e) => e.id === id)?.abertura_p95 ?? 0)) }))
+          .sort((a, b) => b.max - a.max)[0];
+        const nomeCritica = r.campanhas[0]?.funil.find((e) => e.id === critica?.id)?.nome ?? '';
+        const linha = (rotulo: string, valor: number | null, formato: string) => ({
+          valor_filtro: rotulo, valor, valor_formatado: valor == null ? '—' : formatar(valor, formato),
+        });
+        return ok({
+          tipo: 'comparacao_campanhas',
+          nota: r.nota,
+          campanhas: r.campanhas.map((c) => ({
+            nome: c.nome, canal: c.canal, status: c.status, sessoes: c.sessoes, conversao: c.conversao, diferenca_conversao_pp: c.diferenca_conversao_pp,
+            crashes_por_mil_sessoes: c.crashes_por_mil_sessoes, mix_versao: c.mix_versao, mix_sistema: c.mix_sistema, mix_dia_semana: c.mix_dia_semana,
+            causa_tecnica: c.causa_tecnica, diagnostico: c.diagnostico,
+          })),
+          comparacoes: [
+            { nome: 'Conversão da jornada', comparado_por: 'Campanha', formato: 'percentual', bom_quando: 'maior',
+              linhas: r.campanhas.map((c) => linha(c.nome, c.conversao, 'percentual')) },
+            ...(critica && critica.max > r.limite_abertura_segundos
+              ? [{ nome: `Tempo para a ${nomeCritica.toLowerCase()} abrir (95%)`, comparado_por: 'Campanha', formato: 'segundos', bom_quando: 'menor',
+                  linhas: r.campanhas.map((c) => linha(c.nome, c.funil.find((e) => e.id === critica.id)?.abertura_p95 ?? null, 'segundos')) }]
+              : []),
+          ],
+        });
       }),
   );
 
