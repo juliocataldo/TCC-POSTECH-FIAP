@@ -66,6 +66,21 @@
       <div id="campanha-no-ar" class="info" hidden></div>
       <div id="alertas"></div>
 
+      <section id="assistente" class="cartao assistente">
+        <div class="linha-titulo sem-margem">
+          <h2>Pergunte sobre a jornada</h2>
+          <span id="assistente-estado" class="sub"></span>
+        </div>
+        <p class="sub">Escreva em português. O assistente consulta só os indicadores do catálogo, sempre agregados, e responde com o número e o gráfico de onde ele saiu.</p>
+        <div id="assistente-iniciais" class="chips"></div>
+        <form id="form-pergunta" class="pergunta">
+          <input id="pergunta" name="pergunta" maxlength="300" minlength="3" required autocomplete="off" placeholder="Ex.: por que a campanha de verão está convertendo pouco?">
+          <button type="submit" id="enviar-pergunta">Perguntar</button>
+        </form>
+        <p id="assistente-erro" class="erro" hidden></p>
+        <div id="conversa"></div>
+      </section>
+
       <div class="linha-titulo">
         <h2>Os números que você acompanha</h2>
         <button id="abrir-escolha" class="secundario">Escolher indicadores</button>

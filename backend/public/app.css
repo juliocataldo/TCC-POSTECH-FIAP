@@ -68,3 +68,29 @@ td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
 .acoes { display: flex; gap: 10px; align-items: center; margin-top: 8px; }
 .custo summary { cursor: pointer; font-weight: 600; }
 .rodape { text-align: right; margin-top: 8px; }
+
+/* Assistente */
+.assistente { border-color: #cfd9f2; }
+.sem-margem { margin-top: 0; }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0; }
+.chip { background: #eef3fd; color: var(--azul); border: 1px solid #cfdcf8; border-radius: 16px; padding: 5px 12px; font-size: 13px; text-align: left; }
+.pergunta { display: flex; gap: 8px; margin-top: 6px; }
+.pergunta input { margin: 0; flex: 1; }
+.resposta { border-top: 1px solid var(--borda); margin-top: 14px; padding-top: 12px; }
+.resposta .eco { font-weight: 600; margin: 0 0 8px; }
+.resposta .eco::before { content: "Você perguntou: "; color: var(--sub); font-weight: 400; }
+.resposta .corpo { display: grid; grid-template-columns: 230px 1fr; gap: 16px; align-items: start; }
+.resposta .corpo.so-texto { grid-template-columns: 1fr; }
+.resposta .numero { background: #f7f9fd; border: 1px solid var(--borda); border-radius: 8px; padding: 10px 12px; }
+.resposta .numero .valor { font-size: 30px; font-weight: 600; }
+.resposta .texto { margin: 0 0 8px; white-space: pre-line; }
+.resposta .comparacao .linha { display: grid; grid-template-columns: 190px 1fr 70px; gap: 8px; align-items: center; font-size: 13px; margin: 3px 0; }
+.resposta .comparacao .barra { height: 12px; background: #edf0f5; border-radius: 4px; overflow: hidden; }
+.resposta .comparacao .barra div { height: 100%; background: var(--azul); }
+.resposta .comparacao .barra div.pior { background: var(--vermelho); }
+.resposta .meta { font-size: 12px; color: var(--sub); margin-top: 6px; }
+.resposta .aviso { background: #fff6e5; border: 1px solid #f3d9a4; color: #8a5a00; border-radius: 6px; padding: 6px 10px; font-size: 13px; margin: 6px 0; }
+.resposta .avaliar { display: flex; gap: 8px; align-items: center; margin-top: 8px; font-size: 13px; color: var(--sub); }
+.resposta .avaliar button { padding: 3px 10px; font-size: 13px; }
+.carregando { color: var(--sub); font-style: italic; }
+.resposta .comparacao { margin-bottom: 10px; }
