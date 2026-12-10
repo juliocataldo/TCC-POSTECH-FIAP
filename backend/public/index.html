@@ -35,6 +35,8 @@
         <label>Chave de acesso
           <input name="chave" type="password" autocomplete="current-password" required minlength="16" maxlength="256">
         </label>
+        <p class="sub">No laboratório, a chave fica no arquivo <code>.env</code> da pasta do projeto:
+          <code>CHAVE_NEGOCIO</code> para o perfil Negócio e <code>CHAVE_TECNICO</code> para o Técnico.</p>
         <button type="submit">Entrar</button>
         <p id="erro-login" class="erro" hidden></p>
       </form>
