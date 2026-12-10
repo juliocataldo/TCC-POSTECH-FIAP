@@ -10,6 +10,8 @@ import { join } from 'node:path';
 import { config, Perfil } from '../config';
 import { Catalogo } from '../catalogo';
 import { Consultas } from '../consultas';
+import { RegistroConsulta, rastroConsultas } from '../fontes';
+import { mascararPii } from './chats';
 import { criarServidorMcp } from './mcp-catalogo';
 import { Ferramenta, Passo, Provedor, ProvedorClaude, ProvedorGemini, ProvedorOllama, ResultadoFerramenta } from './provedores';
 
@@ -37,6 +39,8 @@ const NOMES_AMIGAVEIS: Record<string, string> = {
 
 export interface Resposta {
   id: string;
+  // Pergunta já com dados pessoais mascarados (é o que vai para o histórico).
+  pergunta: string;
   texto: string;
   destaque: { nome: string; valor_formatado: string; formato: string; periodo: string } | null;
   grafico: { nome: string; formato: string; serie: [number, number | null][] } | null;
@@ -45,6 +49,20 @@ export interface Resposta {
   sugestoes: string[];
   fontes: string[];
   sem_dados: boolean;
+  // Transparência técnica: o que foi consultado, como e quanto custou. As consultas são as que o backend
+  // montou a partir do catálogo; nenhuma é texto escrito pelo modelo.
+  transparencia: {
+    provedor: string;
+    modelo: string;
+    tempo_ms: number;
+    tokens: { entrada: number; saida: number };
+    rodadas: number;
+    indicadores: { id: string; nome: string }[];
+    chamadas: { ferramenta: string; descricao: string; args: Record<string, unknown>; ms: number; erro: boolean; consultas: RegistroConsulta[] }[];
+    fontes: string[];
+    series_retornadas: number;
+    tipo_grafico: string;
+  } | null;
   modelo: string;
   em_cache: boolean;
   gerada_em: string;
@@ -98,19 +116,24 @@ export class Assistente implements OnModuleInit, OnModuleDestroy {
       provedor: this.provedor?.nome ?? null,
       modelo: this.provedor?.modelo ?? null,
       perguntas_iniciais: j.assistente?.perguntas_iniciais ?? [],
+      // Perguntas de negócio que cada indicador do catálogo responde (aba Perguntas).
+      perguntas_catalogo: this.catalogo.indicadores(j).map((i) => ({ indicador: i.nome, pergunta: i.pergunta })),
       limite_por_dia: config.assistente.limitePorDia,
     };
   }
 
-  async perguntar(perfil: Perfil, jornadaId: string, pergunta: string, periodo: string): Promise<Resposta> {
+  async perguntar(
+    perfil: Perfil, jornadaId: string, pergunta: string, periodo: string, historico: { pergunta: string; resposta: string }[] = [],
+  ): Promise<Resposta> {
     const j = this.catalogo.jornada(jornadaId);
     this.catalogo.periodo(periodo);
     if (!this.provedor) throw new ServiceUnavailableException('O assistente está desligado. Configure LLM_PROVEDOR no .env.');
-    const limpa = pergunta.replace(/[\u0000-\u001f\u007f]/g, ' ').trim();
+    // Dados pessoais digitados na pergunta são mascarados antes de ir ao modelo, ao cache e ao histórico.
+    const limpa = mascararPii(pergunta.replace(/[\u0000-\u001f\u007f]/g, ' ').trim());
     const inicio = Date.now();
 
     // Cache simples por pergunta normalizada: perguntas iguais no mesmo minuto não chamam o modelo.
-    const chave = `${j.id}|${periodo}|${normalizar(limpa)}`;
+    const chave = `${j.id}|${periodo}|${hash(JSON.stringify(historico))}|${normalizar(limpa)}`;
     const c = this.cache.get(chave);
     if (c && Date.now() - c.em < 60_000) {
       this.auditar({ tipo: 'pergunta', perfil, pergunta: hash(limpa), tamanho: limpa.length, em_cache: true, ms: Date.now() - inicio, status: 'ok', resposta_id: c.resposta.id });
@@ -125,7 +148,8 @@ export class Assistente implements OnModuleInit, OnModuleDestroy {
     }
     this.uso.perguntas++;
 
-    const chamadasFeitas: { nome: string; args: Record<string, unknown>; erro: boolean }[] = [];
+    const chamadasFeitas: { nome: string; args: Record<string, unknown>; erro: boolean; ms: number; consultas: RegistroConsulta[] }[] = [];
+    let rodadas = 0;
     const resultados: Record<string, any>[] = [];
     const tokens = { entrada: 0, saida: 0 };
     let ultimo: Passo | null = null;
@@ -133,20 +157,25 @@ export class Assistente implements OnModuleInit, OnModuleDestroy {
     try {
       const conversa = this.provedor.iniciar(
         SISTEMA,
-        `Jornada: ${j.id}. Período padrão: ${periodo} (use outro só se a pergunta pedir).\n<pergunta>${limpa}</pergunta>`,
+        `Jornada: ${j.id}. Período padrão: ${periodo} (use outro só se a pergunta pedir).\n` +
+          (historico.length
+            ? `<historico>\n${historico.map((h) => `Pergunta: ${h.pergunta}\nResposta: ${h.resposta}`).join('\n')}\n</historico>\n`
+            : '') +
+          `<pergunta>${limpa}</pergunta>`,
         this.ferramentas,
       );
       const prazo = Date.now() + config.assistente.timeoutMs;
       for (let rodada = 0; rodada < config.assistente.maxRodadas; rodada++) {
         if (Date.now() > prazo) throw new Error('prazo');
         ultimo = await conversa.proximo();
+        rodadas++;
         tokens.entrada += ultimo.tokens?.entrada ?? 0;
         tokens.saida += ultimo.tokens?.saida ?? 0;
         if (ultimo.fim !== 'ferramentas') break;
         const devolver: ResultadoFerramenta[] = [];
         for (const ch of ultimo.chamadas) {
           const r = await this.chamarFerramenta(ch.nome, ch.args);
-          chamadasFeitas.push({ nome: ch.nome, args: resumoArgs(ch.args), erro: r.erro });
+          chamadasFeitas.push({ nome: ch.nome, args: resumoArgs(ch.args), erro: r.erro, ms: r.ms, consultas: r.consultas });
           if (!r.erro && r.dados) resultados.push(r.dados);
           devolver.push({ id: ch.id, nome: ch.nome, conteudo: r.texto, erro: r.erro });
         }
@@ -158,7 +187,7 @@ export class Assistente implements OnModuleInit, OnModuleDestroy {
     } catch (e) {
       status = 'erro';
       this.log.warn(`Falha do provedor ${this.provedor.nome}: ${(e as Error)?.name ?? 'Erro'} ${String((e as any)?.status ?? '')}`);
-      this.auditar({ tipo: 'pergunta', perfil, pergunta: hash(limpa), tamanho: limpa.length, ferramentas: chamadasFeitas, provedor: this.provedor.nome, modelo: this.provedor.modelo, tokens, ms: Date.now() - inicio, status });
+      this.auditar({ tipo: 'pergunta', perfil, pergunta: hash(limpa), tamanho: limpa.length, ferramentas: chamadasFeitas.map(auditavel), provedor: this.provedor.nome, modelo: this.provedor.modelo, tokens, ms: Date.now() - inicio, status });
       throw new ServiceUnavailableException('O assistente não conseguiu responder agora. Tente de novo em instantes.');
     }
 
@@ -171,10 +200,26 @@ export class Assistente implements OnModuleInit, OnModuleDestroy {
     }
 
     const resposta = this.montar(j.id, limpa, texto, resultados, chamadasFeitas.map((c) => c.nome), ultimo?.modelo ?? this.provedor.modelo);
+    const indicadores = new Map<string, string>();
+    for (const r of resultados) if (r.indicador) indicadores.set(r.indicador, r.nome);
+    const todas = chamadasFeitas.flatMap((c) => c.consultas);
+    resposta.transparencia = {
+      provedor: this.provedor.nome,
+      modelo: resposta.modelo,
+      tempo_ms: Date.now() - inicio,
+      tokens,
+      rodadas,
+      indicadores: [...indicadores].map(([id, nome]) => ({ id, nome })),
+      chamadas: chamadasFeitas.map((c) => ({ ferramenta: c.nome, descricao: NOMES_AMIGAVEIS[c.nome] ?? c.nome, args: c.args, ms: c.ms, erro: c.erro, consultas: c.consultas })),
+      fontes: [...new Set(todas.map((x) => `${x.fonte} (${x.linguagem})`))],
+      series_retornadas: todas.reduce((n, x) => n + x.series, 0),
+      tipo_grafico: [resposta.grafico ? 'linha no tempo' : '', resposta.comparacoes.length ? 'barras (comparação)' : '', resposta.funil ? 'funil' : '']
+        .filter(Boolean).join(', ') || '—',
+    };
     this.cache.set(chave, { em: Date.now(), resposta });
     if (this.cache.size > 200) this.cache.delete(this.cache.keys().next().value as string);
     this.respostas.set(resposta.id, { em: Date.now(), perfil });
-    this.auditar({ tipo: 'pergunta', perfil, pergunta: hash(limpa), tamanho: limpa.length, ferramentas: chamadasFeitas, provedor: this.provedor.nome, modelo: resposta.modelo, tokens, ms: Date.now() - inicio, status, sem_dados: resposta.sem_dados, resposta_id: resposta.id });
+    this.auditar({ tipo: 'pergunta', perfil, pergunta: hash(limpa), tamanho: limpa.length, ferramentas: chamadasFeitas.map(auditavel), provedor: this.provedor.nome, modelo: resposta.modelo, tokens, ms: Date.now() - inicio, status, sem_dados: resposta.sem_dados, resposta_id: resposta.id });
     return resposta;
   }
 
@@ -187,16 +232,19 @@ export class Assistente implements OnModuleInit, OnModuleDestroy {
   }
 
   private async chamarFerramenta(nome: string, args: Record<string, unknown>) {
+    const consultas: RegistroConsulta[] = [];
+    const inicio = Date.now();
     if (!this.ferramentas.some((f) => f.nome === nome)) {
-      return { erro: true, texto: JSON.stringify({ erro: 'Ferramenta desconhecida.' }), dados: null };
+      return { erro: true, texto: JSON.stringify({ erro: 'Ferramenta desconhecida.' }), dados: null, ms: 0, consultas };
     }
     try {
-      const r: any = await this.cliente!.callTool({ name: nome, arguments: args });
+      // O rastro guarda as consultas que o backend fez para atender esta chamada (transparência técnica).
+      const r: any = await rastroConsultas.run(consultas, () => this.cliente!.callTool({ name: nome, arguments: args }));
       const texto = (r.content ?? []).map((c: any) => (c.type === 'text' ? c.text : '')).join('').slice(0, 20_000);
-      return { erro: r.isError === true, texto, dados: (r.structuredContent ?? null) as Record<string, any> | null };
+      return { erro: r.isError === true, texto, dados: (r.structuredContent ?? null) as Record<string, any> | null, ms: Date.now() - inicio, consultas };
     } catch {
       // Argumentos fora do esquema são recusados pelo servidor MCP antes de qualquer consulta.
-      return { erro: true, texto: JSON.stringify({ erro: 'Parâmetros inválidos para a ferramenta.' }), dados: null };
+      return { erro: true, texto: JSON.stringify({ erro: 'Parâmetros inválidos para a ferramenta.' }), dados: null, ms: Date.now() - inicio, consultas };
     }
   }
 
@@ -229,6 +277,7 @@ export class Assistente implements OnModuleInit, OnModuleDestroy {
     const finais = [...new Set(sugestoes)].filter((x) => normalizar(x) !== atual);
 
     return {
+      pergunta,
       id: randomUUID(),
       texto,
       destaque: ind ? { nome: ind.nome, valor_formatado: ind.valor_formatado, formato: ind.formato, periodo: ind.periodo } : null,
@@ -253,6 +302,7 @@ export class Assistente implements OnModuleInit, OnModuleDestroy {
       sem_dados: resultados.length === 0,
       modelo,
       em_cache: false,
+      transparencia: null,
       gerada_em: new Date().toISOString(),
     };
   }
@@ -265,6 +315,11 @@ export class Assistente implements OnModuleInit, OnModuleDestroy {
       this.log.warn(`Não foi possível gravar a auditoria: ${(e as Error).name}`);
     }
   }
+}
+
+// Na auditoria ficam ferramenta, parâmetros e tempo; o texto das consultas fica só na resposta.
+function auditavel(c: { nome: string; args: Record<string, unknown>; erro: boolean; ms: number }) {
+  return { nome: c.nome, args: c.args, erro: c.erro, ms: c.ms };
 }
 
 function normalizar(t: string) {

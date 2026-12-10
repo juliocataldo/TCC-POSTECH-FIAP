@@ -1,6 +1,25 @@
 // Clientes de Mimir, Loki e Tempo. Só o backend fala com eles; o front nunca.
 import { Injectable, Logger, ServiceUnavailableException } from '@nestjs/common';
+import { AsyncLocalStorage } from 'node:async_hooks';
 import { config } from './config';
+
+// Rastro das consultas feitas dentro de um contexto (usado pela transparência técnica do assistente).
+// O texto registrado é sempre o que o backend montou a partir do catálogo, nunca texto do modelo.
+export interface RegistroConsulta {
+  fonte: 'Mimir' | 'Loki' | 'Tempo';
+  linguagem: 'PromQL' | 'LogQL' | 'TraceQL';
+  tipo: 'instantânea' | 'intervalo';
+  consulta: string;
+  ms: number;
+  series: number;
+  pontos: number;
+}
+export const rastroConsultas = new AsyncLocalStorage<RegistroConsulta[]>();
+
+function registrar(r: RegistroConsulta) {
+  const lista = rastroConsultas.getStore();
+  if (lista && lista.length < 60) lista.push({ ...r, consulta: r.consulta.slice(0, 2000) });
+}
 
 export type Amostra = { labels: Record<string, string>; valor: number | null };
 export type Serie = { labels: Record<string, string>; pontos: [number, number | null][] };
@@ -37,22 +56,33 @@ export class Fontes {
   }
 
   async promInstantaneo(consulta: string): Promise<Amostra[]> {
+    const inicio = Date.now();
     const r = await this.post(`${config.mimirUrl}/api/v1/query`, { query: consulta });
-    if (r.data.resultType === 'scalar') return [{ labels: {}, valor: numero(r.data.result[1]) }];
-    return (r.data.result as any[]).map((s) => ({ labels: limparLabels(s.metric), valor: numero(s.value[1]) }));
+    const saida: Amostra[] =
+      r.data.resultType === 'scalar'
+        ? [{ labels: {}, valor: numero(r.data.result[1]) }]
+        : (r.data.result as any[]).map((s) => ({ labels: limparLabels(s.metric), valor: numero(s.value[1]) }));
+    registrar({ fonte: 'Mimir', linguagem: 'PromQL', tipo: 'instantânea', consulta, ms: Date.now() - inicio, series: saida.length, pontos: saida.length });
+    return saida;
   }
 
   async promIntervalo(consulta: string, inicio: number, fim: number, passoSeg: number): Promise<Serie[]> {
+    const t0 = Date.now();
     const r = await this.post(`${config.mimirUrl}/api/v1/query_range`, {
       query: consulta,
       start: String(inicio),
       end: String(fim),
       step: String(passoSeg),
     });
-    return (r.data.result as any[]).map((s) => ({
+    const series: Serie[] = (r.data.result as any[]).map((s) => ({
       labels: limparLabels(s.metric),
-      pontos: (s.values as [number, string][]).map(([t, v]) => [t, numero(v)]),
+      pontos: (s.values as [number, string][]).map(([t, v]) => [t, numero(v)] as [number, number | null]),
     }));
+    registrar({
+      fonte: 'Mimir', linguagem: 'PromQL', tipo: 'intervalo', consulta, ms: Date.now() - t0,
+      series: series.length, pontos: series.reduce((n, x) => n + x.pontos.length, 0),
+    });
+    return series;
   }
 
   async promValoresLabel(label: string, metrica: string): Promise<string[]> {
