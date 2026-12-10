@@ -136,7 +136,7 @@ Endpoints (todos sob `/api`, sessão em cookie httpOnly):
 
 ## Assistente de IA (opcional)
 
-O chat é a tela principal do front: a pessoa pergunta em português ("qual versão do app deixa a
+A tela inicial é o painel; pela barra lateral a pessoa abre o chat e pergunta em português ("qual versão do app deixa a
 simulação mais lenta?") e recebe o número, o gráfico ou a comparação de onde ele saiu, uma explicação
 curta e perguntas relacionadas tiradas do catálogo. A barra lateral tem histórico de conversas (por
 perfil, sem dados pessoais, com opção de apagar), o painel de sempre e as perguntas do catálogo. O painel

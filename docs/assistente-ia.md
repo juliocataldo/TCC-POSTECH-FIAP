@@ -9,7 +9,7 @@ Prints: `docs/prints/07` a `09` (primeira versão, dentro do painel) e `10` a `1
 
 ## Layout
 
-O chat é a tela principal. A barra lateral tem o botão "Novo chat" e três abas: **Chats** (histórico
+A tela inicial é o Painel; o chat abre pela barra lateral. A barra lateral tem o botão "Novo chat" e três abas: **Chats** (histórico
 de conversas do perfil), **Painel** (alertas, indicadores escolhidos, gráfico e funil, como antes) e
 **Perguntas** (as perguntas sugeridas e a pergunta de negócio de cada indicador do catálogo). À direita,
 o painel recolhível **Transparência técnica** mostra, para a resposta selecionada:

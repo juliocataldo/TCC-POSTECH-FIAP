@@ -186,3 +186,7 @@ td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
 #tela-login { overflow-y: auto; }
 /* No escuro, botões cheios usam texto escuro sobre o verde-azulado claro, para manter contraste. */
 [data-tema="escuro"] .novo-chat, [data-tema="escuro"] button[type="submit"], [data-tema="escuro"] #salvar-escolha { color: #052e2a; }
+/* No Painel a transparência técnica não se aplica (ela descreve respostas do chat). */
+.app.modo-painel { grid-template-columns: 280px minmax(0, 1fr) 0; }
+.app.modo-painel.sem-lateral { grid-template-columns: 0 minmax(0, 1fr) 0; }
+.app.modo-painel .transparencia { display: none; }

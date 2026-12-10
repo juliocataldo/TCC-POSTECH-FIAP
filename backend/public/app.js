@@ -93,6 +93,8 @@ async function iniciar() {
   estado.jornada = jornadas[0].id;
   await carregarDetalhe();
   $('#tela-app').hidden = false;
+  // A tela inicial é o Painel; Chats e Perguntas ficam na barra lateral.
+  abrirAba('painel');
   $('#area-tecnica').hidden = estado.perfil !== 'tecnico';
   if (estado.perfil === 'tecnico') carregarMetricasDisponiveis();
   carregarAssistente();

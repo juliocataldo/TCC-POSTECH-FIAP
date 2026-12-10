@@ -54,16 +54,16 @@
       <aside id="lateral" class="lateral">
         <button id="novo-chat" type="button" class="novo-chat">+ Novo chat</button>
         <nav class="abas" role="tablist">
-          <button type="button" role="tab" data-aba="chats" class="ativa">Chats</button>
-          <button type="button" role="tab" data-aba="painel">Painel</button>
+          <button type="button" role="tab" data-aba="chats">Chats</button>
+          <button type="button" role="tab" data-aba="painel" class="ativa">Painel</button>
           <button type="button" role="tab" data-aba="perguntas">Perguntas</button>
         </nav>
-        <div id="aba-chats" class="aba">
+        <div id="aba-chats" class="aba" hidden>
           <ul id="lista-chats" class="lista-chats"></ul>
           <p id="sem-chats" class="sub" hidden>Suas conversas aparecem aqui. Só você vê as suas.</p>
           <button id="apagar-chats" type="button" class="link-discreto">Apagar todo o histórico</button>
         </div>
-        <div id="aba-painel" class="aba" hidden>
+        <div id="aba-painel" class="aba">
           <p class="sub">Indicadores, alertas e funil da jornada, atualizados a cada 30 s.</p>
           <ul class="lista-chats">
             <li><button type="button" data-ir="alertas" class="item">Alertas da jornada</button></li>
@@ -99,7 +99,7 @@
       </div>
 
       <!-- Chat: tela principal -->
-      <section id="vista-chat" class="vista-chat">
+      <section id="vista-chat" class="vista-chat" hidden>
         <div id="conversa" class="conversa">
           <div id="boas-vindas" class="boas-vindas">
             <h2>Pergunte sobre a jornada</h2>
@@ -116,7 +116,7 @@
       </section>
 
       <!-- Painel -->
-      <section id="tela-painel" hidden>
+      <section id="tela-painel">
       <div id="campanha-no-ar" class="info" hidden></div>
       <div id="alertas"></div>
 
