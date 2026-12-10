@@ -72,6 +72,9 @@ Auditoria /data/auditoria-assistente.jsonl (sem o texto da pergunta)
 | `comparar_indicador` | O mesmo indicador para cada valor de um filtro (até 12) |
 | `consultar_funil` | Clientes, desistências e tempo de abertura por etapa |
 | `alertas_ativos` | Alertas de negócio disparados nos últimos 5 minutos (mensagens do catálogo) |
+| `listar_campanhas` | Campanhas cadastradas pelo negócio, com status e se já têm snapshot |
+| `consultar_campanha` | Resultado de uma campanha no período dela (ou o snapshot congelado, se encerrada) |
+| `comparar_campanhas` | 2 a 6 campanhas lado a lado, normalizadas por volume, com o diagnóstico de cada uma |
 
 O orquestrador só repassa ao modelo ferramentas marcadas como somente leitura. O servidor MCP roda no
 mesmo processo do backend; ele pode ser exposto por HTTP na fase 4 para outros clientes MCP sem mudar

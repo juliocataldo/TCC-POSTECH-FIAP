@@ -82,9 +82,14 @@ $env:CORP_CA_FILE="C:\caminho\para\ca-corporativa.pem"; docker compose build ger
 
 | Fase do ciclo | Parte do ciclo | O que acontece |
 | --- | --- | --- |
-| `antes` | 0% a 20% | Tráfego orgânico, app 5.2.0, jornada saudável |
-| `campanha` | 20% a 70% | Tráfego x3, 70% vindo da campanha; release 5.3.0 sai junto e a tela de simulação passa a chamar um endpoint novo com consulta sem índice (TTFD ~38 s) |
-| `correcao` | 70% a 100% | Hotfix 5.3.1; quem ainda está na 5.3.0 continua com a tela lenta |
+| `antes` | 0% a 15% | Tráfego orgânico, app 5.2.0, jornada saudável |
+| `campanha_verao` | 15% a 45% | Tráfego x3, 70% vindo de `campanha_verao`; release 5.3.0 sai junto e a tela de simulação passa a chamar um endpoint novo com consulta sem índice (TTFD ~38 s) |
+| `correcao` | 45% a 55% | Hotfix 5.3.1; `campanha_verao` segue; quem ainda está na 5.3.0 continua com a tela lenta |
+| `campanha_dia_das_maes` | 55% a 75% | Tráfego x2, 60% de `campanha_dia_das_maes`; versões 5.3.1 e 5.2.0; jornada saudável |
+| `campanha_black_friday` | 75% a 100% | Tráfego x3,5, 75% de `campanha_black_friday`; mais clientes iOS; versão 5.3.1; jornada saudável |
+
+Com três campanhas no mesmo ciclo, a comparação mostra a prova retroativa: a de verão converteu menos
+por uma causa técnica (a tela de simulação), não por storytelling.
 
 Funil: abertura do app → tela de oferta (tela 1) → tela de simulação (tela 2) → cadastro → compra.
 Cada cliente tem uma "paciência" aleatória (média de 15 s); se a tela demora mais que isso,
@@ -133,12 +138,53 @@ Endpoints (todos sob `/api`, sessão em cookie httpOnly):
 | `GET /catalogo/metricas`, `POST /catalogo/jornadas/:id/indicadores[/teste]`, `DELETE .../:ind` | técnico |
 | `GET /assistente`, `POST /assistente/perguntas` (10/min), `POST /assistente/respostas/:id/avaliacao` | negócio e técnico |
 | `GET /assistente/conversas[/:id]`, `DELETE /assistente/conversas[/:id]` (só as do próprio perfil) | negócio e técnico |
+| `GET /campanhas`, `GET /campanhas/:id`, `POST /campanhas/comparacao` | negócio e técnico |
+| `POST /campanhas`, `PUT /campanhas/:id`, `POST /campanhas/:id/encerramento`, `DELETE /campanhas/:id` | negócio |
+
+## Campanhas
+
+A aplicação está sempre instrumentada; a campanha não se "cria" no app. O que o negócio cadastra na
+aba **Campanhas** é o contexto: nome, a etiqueta de origem que o app já envia (label `campanha`, vinda
+da UTM), canal, período, objetivo e jornada. Com isso o backend monta a visão da campanha filtrando os
+sinais pela etiqueta e pelo período:
+
+- sessões, clientes, compras, conversão e crashes por mil sessões;
+- funil com desistência por 100 clientes e tempo de abertura (95%) de cada tela;
+- mix de versão do app, sistema e dia da semana, para a comparação ser justa;
+- causa técnica provável: a tela mais acima do limite de abertura e a versão em que ela é mais lenta.
+
+**Encerrar** congela a visão num snapshot (`/data/campanhas.json`, permissão 0600) que não muda mais,
+mesmo quando os dados brutos expiram no Mimir (72 h no laboratório). Campanha encerrada não pode ser
+editada nem apagada. **Comparar** põe 2 a 6 campanhas da mesma jornada lado a lado, com taxas
+normalizadas por volume e o diagnóstico de cada uma. Só o perfil de negócio cadastra, edita, encerra e
+apaga (RBAC no servidor); o técnico consulta e compara. O assistente do chat lê campanhas e snapshots
+pelas ferramentas MCP `listar_campanhas`, `consultar_campanha` e `comparar_campanhas`.
+
+**Decisão de cardinalidade.** Cada valor de `campanha` é uma série nova no Mimir, multiplicada por
+etapa, sistema e versão. Por isso:
+
+1. A campanha **não** vira um label novo por cadastro: o backend só filtra pelo label que já existe.
+2. O Collector (`transform/limitar_campanha`) aceita só `organico` ou `campanha_<nome>` (até 40
+   caracteres); qualquer outro valor (UTM livre, ID de clique) vira `outra`. Um app mal configurado não
+   explode o número de séries.
+3. No app real, só campanhas ativas devem sair com etiqueta própria (o resto como `organico`). O
+   histórico de campanhas encerradas fica no snapshot, não em séries antigas no Mimir.
+4. Cadastro limitado a 200 campanhas, 90 dias cada.
+
+Testes feitos: técnico tentando cadastrar (403); etiqueta com tentativa de injeção de PromQL, fim antes do
+início, canal inválido, campo extra e nome longo (400); sem Origin (403); sem sessão (401); etiqueta
+repetida em período sobreposto (409). Depois de encerrar: técnico encerrando (403); encerrar de novo, editar e apagar a
+encerrada (409); o snapshot lido duas vezes, com 15 s de intervalo, é idêntico; comparar só uma campanha (400).
+
+Prints: `docs/prints/14-campanhas-lista.png`, `15-comparacao-campanhas.png`, `16-snapshot-verao.png` e
+`17-chat-campanhas.png`.
 
 ## Assistente de IA (opcional)
 
 A tela inicial é o painel; pela barra lateral a pessoa abre o chat e pergunta em português ("qual versão do app deixa a
 simulação mais lenta?") e recebe o número, o gráfico ou a comparação de onde ele saiu, uma explicação
-curta e perguntas relacionadas tiradas do catálogo. A barra lateral tem histórico de conversas (por
+curta e perguntas relacionadas tiradas do catálogo. Ele também responde sobre campanhas cadastradas e
+as compara. A barra lateral tem histórico de conversas (por
 perfil, sem dados pessoais, com opção de apagar), o painel de sempre e as perguntas do catálogo. O painel
 "Transparência técnica" mostra os indicadores usados, as consultas PromQL que o backend gerou, a fonte,
 o tempo e as séries de cada resposta. Tema claro e escuro. Prints em `docs/prints/07` a `12`. Arquitetura,
