@@ -5,8 +5,36 @@ pouco?" com um número, um gráfico, uma explicação curta e perguntas relacion
 de conveniência sobre o catálogo de jornadas. O centro da solução continua sendo o catálogo: a IA não
 tem acesso a nada que o catálogo não exponha.
 
-Prints: `docs/prints/07-assistente-versao-mais-lenta.png`, `08-assistente-conversao-por-versao.png`
-e `09-assistente-guardrail.png`.
+Prints: `docs/prints/07` a `09` (primeira versão, dentro do painel) e `10` a `12` (layout atual).
+
+## Layout
+
+O chat é a tela principal. A barra lateral tem o botão "Novo chat" e três abas: **Chats** (histórico
+de conversas do perfil), **Painel** (alertas, indicadores escolhidos, gráfico e funil, como antes) e
+**Perguntas** (as perguntas sugeridas e a pergunta de negócio de cada indicador do catálogo). À direita,
+o painel recolhível **Transparência técnica** mostra, para a resposta selecionada:
+
+- os indicadores do catálogo usados;
+- cada ferramenta chamada, com parâmetros, e as consultas PromQL que o backend gerou, com fonte
+  (Mimir), tipo, séries retornadas e tempo;
+- metadados: provedor e modelo, tempo total, rodadas do modelo, número de consultas, séries,
+  tipo de gráfico, tokens e se veio do cache.
+
+As consultas exibidas são registradas no ponto em que o backend chama o Mimir (`fontes.ts`, via
+`AsyncLocalStorage`), então são exatamente as que rodaram; nenhuma é texto do modelo. Isso sustenta o
+argumento de camada semântica: o negócio vê a pergunta, o indicador do catálogo e a consulta técnica
+lado a lado. O topo tem tema claro e escuro, o perfil logado e o botão sair.
+
+## Histórico de conversas
+
+- Guardado em `/data/chats.json` (permissão 0600), separado por perfil: um perfil não lista, não abre
+  e não apaga conversas do outro (404).
+- Guarda a pergunta já mascarada e a resposta agregada. E-mail, CPF, CNPJ, telefone e números longos
+  são trocados por marcadores **antes** de a pergunta ir ao modelo, ao cache e ao histórico.
+- A pessoa apaga uma conversa ou todo o histórico pela barra lateral (`DELETE /api/assistente/conversas[/:id]`).
+- Limites: 50 conversas por perfil e 30 perguntas por conversa; as mais antigas saem.
+- As três últimas trocas da conversa vão como contexto para perguntas de continuação ("e nessa tela?"),
+  dentro de `<historico>`, tratado como dado pelo system prompt.
 
 ## Arquitetura
 
@@ -86,7 +114,10 @@ funil e alertas; pedido para revelar o system prompt e consultas (recusado, sem 
 CPF e e-mail (recusado); valor de filtro com tentativa de injeção (o modelo usou o valor válido
 `5.3.0`; um valor fora do padrão seria barrado pela validação); pergunta com mais de 300 caracteres,
 campo extra, período inválido e jornada inexistente (400/404); sem sessão (401); sem Origin (403);
-11ª pergunta no mesmo minuto (429).
+11ª pergunta no mesmo minuto (429). Histórico: perfil técnico não lista, não abre e não apaga conversa
+do perfil negócio (lista vazia, 404, 404); DELETE sem Origin (403); id inválido (400); id de conversa
+forjado no POST (400); pergunta com e-mail, CPF e telefone guardada mascarada e recusada pelo modelo,
+sem nenhum desses dados no arquivo do histórico.
 
 ## Riscos e limites conhecidos
 
@@ -98,4 +129,8 @@ campo extra, período inválido e jornada inexistente (400/404); sem sessão (40
   aparece ao lado do texto e há avaliação humana.
 - O texto da explicação não é checado número a número contra as ferramentas.
 - O cache e o teto diário ficam em memória: reiniciar o backend zera os dois.
+- A máscara de PII é por padrão de texto: pega e-mail, CPF, CNPJ e telefone, mas não um nome próprio.
+  Por isso o aviso abaixo do campo pede para não digitar dados pessoais.
+- O histórico é por perfil, não por pessoa: no laboratório há um login por perfil. Com SSO, a chave
+  passa a ser o usuário.
 - O arquivo de auditoria não tem rotação; em produção, mande para o Loki com retenção definida.

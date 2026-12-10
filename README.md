@@ -132,12 +132,16 @@ Endpoints (todos sob `/api`, sessão em cookie httpOnly):
 | `GET /jornadas/:id/diagnostico` | técnico |
 | `GET /catalogo/metricas`, `POST /catalogo/jornadas/:id/indicadores[/teste]`, `DELETE .../:ind` | técnico |
 | `GET /assistente`, `POST /assistente/perguntas` (10/min), `POST /assistente/respostas/:id/avaliacao` | negócio e técnico |
+| `GET /assistente/conversas[/:id]`, `DELETE /assistente/conversas[/:id]` (só as do próprio perfil) | negócio e técnico |
 
 ## Assistente de IA (opcional)
 
-No painel de negócio há um chat: a pessoa pergunta em português ("qual versão do app deixa a
+O chat é a tela principal do front: a pessoa pergunta em português ("qual versão do app deixa a
 simulação mais lenta?") e recebe o número, o gráfico ou a comparação de onde ele saiu, uma explicação
-curta e perguntas relacionadas tiradas do catálogo. Prints em `docs/prints/07` a `09`. Arquitetura,
+curta e perguntas relacionadas tiradas do catálogo. A barra lateral tem histórico de conversas (por
+perfil, sem dados pessoais, com opção de apagar), o painel de sempre e as perguntas do catálogo. O painel
+"Transparência técnica" mostra os indicadores usados, as consultas PromQL que o backend gerou, a fonte,
+o tempo e as séries de cada resposta. Tema claro e escuro. Prints em `docs/prints/07` a `12`. Arquitetura,
 decisões e riscos em [`docs/assistente-ia.md`](docs/assistente-ia.md).
 
 O modelo não escreve consultas: ele usa ferramentas de um servidor MCP somente leitura sobre o
