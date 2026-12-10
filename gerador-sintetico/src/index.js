@@ -102,8 +102,8 @@ const mTtfd = meter.createHistogram('app.tela.ttfd', {
 const ETAPAS = CENARIO.etapas;
 
 function simularSessao(fase) {
-  const campanha = sortear(fase.fracaoCampanha) ? CENARIO.nomeCampanha : 'organico';
-  const os = sortear(CENARIO.fracaoAndroid) ? 'android' : 'ios';
+  const campanha = fase.campanha && sortear(fase.fracaoCampanha) ? fase.campanha : 'organico';
+  const os = sortear(fase.fracaoAndroid ?? CENARIO.fracaoAndroid) ? 'android' : 'ios';
   const versaoApp = escolher(fase.versoes);
   const attrsBase = { campanha, os, versao_app: versaoApp };
   const comTrace = sortear(TRACE_AMOSTRAGEM);

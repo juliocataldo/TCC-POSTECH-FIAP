@@ -36,6 +36,13 @@ processors:
       - { key: user.name, action: delete }
       - { key: client.address, action: delete }
       - { key: http.request.header.authorization, action: delete }
+  # Cardinalidade (ver README, "Campanhas"): o label campanha só aceita "organico" ou
+  # etiquetas no formato campanha_<nome>; qualquer outro valor vira "outra". Assim um app
+  # mal configurado (UTM livre, ID de clique) não cria uma série nova por valor no Mimir.
+  transform/limitar_campanha:
+    error_mode: ignore
+    metric_statements:
+      - set(datapoint.attributes["campanha"], "outra") where datapoint.attributes["campanha"] != nil and not IsMatch(datapoint.attributes["campanha"], "^(organico|campanha_[a-z0-9_]{1,40})$")
   batch:
     send_batch_size: 2048
     timeout: 5s
@@ -68,7 +75,7 @@ service:
       exporters: [otlp_http/tempo]
     metrics:
       receivers: [otlp, prometheus/self]
-      processors: [memory_limiter, attributes/remover_pii, batch]
+      processors: [memory_limiter, attributes/remover_pii, transform/limitar_campanha, batch]
       exporters: [otlp_http/mimir]
     logs:
       receivers: [otlp]
