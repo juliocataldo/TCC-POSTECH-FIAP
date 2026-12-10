@@ -17,6 +17,8 @@ export interface Indicador {
   bom_quando: 'maior' | 'menor';
   padrao?: boolean;
   consulta: string;
+  // Indicadores que costumam explicar este (alimentam as perguntas sugeridas do assistente).
+  relacionados?: string[];
   origem?: 'catalogo' | 'cadastrado';
   criado_em?: string;
 }
@@ -42,6 +44,7 @@ export interface Jornada {
     consultas: { spans: string; logs: string; pontos_metrica: string; series_ativas: string };
   };
   diagnostico: { traceql: string; logs: Record<string, string> };
+  assistente?: { perguntas_iniciais: string[]; relacionados_funil?: string[] };
 }
 
 // Lista fechada de períodos: o cliente nunca envia uma duração livre.

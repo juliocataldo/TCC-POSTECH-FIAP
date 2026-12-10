@@ -3,12 +3,17 @@ import { Controller, Get, Param, Query, Req } from '@nestjs/common';
 import { Papeis, ReqAutenticada } from './auth';
 import { Catalogo, Indicador, Jornada } from './catalogo';
 import { Fontes } from './fontes';
+import { arred, Consultas } from './consultas';
 
 const agora = () => Date.now() / 1000;
 
 @Controller('api/jornadas')
 export class JornadasController {
-  constructor(private readonly catalogo: Catalogo, private readonly fontes: Fontes) {}
+  constructor(
+    private readonly catalogo: Catalogo,
+    private readonly fontes: Fontes,
+    private readonly consultas: Consultas,
+  ) {}
 
   @Get()
   listar() {
@@ -36,74 +41,25 @@ export class JornadasController {
   @Get(':id/funil')
   async funil(@Param('id') id: string, @Query() q: Record<string, unknown>) {
     const j = this.catalogo.jornada(id);
-    const p = this.catalogo.periodo(q.periodo);
+    this.catalogo.periodo(q.periodo);
     const filtros = await this.catalogo.lerFiltros(j, q, ['periodo']);
-    const janela = `${p.segundos}s`;
-    const [clientes, desist, p95] = await Promise.all([
-      this.fontes.promInstantaneo(this.catalogo.renderizar(j, j.funil.clientes, filtros, janela)),
-      this.fontes.promInstantaneo(this.catalogo.renderizar(j, j.funil.desistencias, filtros, janela)),
-      this.fontes.promInstantaneo(this.catalogo.renderizar(j, j.funil.abertura_p95, filtros, janela)),
-    ]);
-    const por = (lista: typeof clientes, etapa: string) => lista.find((a) => a.labels.etapa === etapa)?.valor ?? null;
-    return {
-      limite_abertura_segundos: j.funil.limite_abertura_segundos,
-      etapas: j.etapas.map((e) => ({
-        id: e.id,
-        nome: e.nome,
-        clientes: arred(por(clientes, e.id)),
-        desistiram_esperando: arred(por(desist, e.id)),
-        abertura_p95_segundos: arred(por(p95, e.id), 1),
-      })),
-    };
+    return this.consultas.funil(j, q.periodo, filtros);
   }
 
   @Get(':id/indicadores/:indicador')
   async indicador(@Param('id') id: string, @Param('indicador') ind: string, @Query() q: Record<string, unknown>) {
     const j = this.catalogo.jornada(id);
-    const i = this.catalogo.indicador(j, ind);
-    const p = this.catalogo.periodo(q.periodo);
+    this.catalogo.indicador(j, ind);
+    this.catalogo.periodo(q.periodo);
     const filtros = await this.catalogo.lerFiltros(j, q, ['periodo']);
-    const fim = agora();
-    const [valor, serie] = await Promise.all([
-      this.fontes.promInstantaneo(this.catalogo.renderizar(j, i.consulta, filtros, `${p.segundos}s`)),
-      this.fontes.promIntervalo(this.catalogo.renderizar(j, i.consulta, filtros, p.janela), fim - p.segundos, fim, p.passo),
-    ]);
-    return {
-      id: i.id,
-      nome: i.nome,
-      formato: i.formato,
-      bom_quando: i.bom_quando,
-      valor: valor[0]?.valor ?? null,
-      // Indicadores são agregados: só a primeira série é usada.
-      serie: (serie[0]?.pontos ?? []).map(([t, v]) => [t, v]),
-      janela_serie: p.janela,
-    };
+    return this.consultas.indicador(j, ind, q.periodo, filtros);
   }
 
   @Get(':id/alertas')
   async alertas(@Param('id') id: string, @Query() q: Record<string, unknown>) {
     const j = this.catalogo.jornada(id);
     const filtros = await this.catalogo.lerFiltros(j, q);
-    const campanhas = await this.fontes.promInstantaneo(j.campanhas_no_ar);
-    const ativos = [];
-    for (const a of j.alertas) {
-      const v = (await this.fontes.promInstantaneo(this.catalogo.renderizar(j, a.consulta, filtros, '5m')))[0]?.valor;
-      if (v == null) continue;
-      const disparou = a.operador === '>' ? v > a.limite : v < a.limite;
-      if (!disparou) continue;
-      let impacto: string | null = null;
-      if (a.impacto) {
-        const vi = (await this.fontes.promInstantaneo(this.catalogo.renderizar(j, a.impacto.consulta, filtros, '5m')))[0]?.valor;
-        if (vi != null) impacto = a.impacto.mensagem.replace('{{valor}}', formatar(vi, a.impacto.formato));
-      }
-      ativos.push({ id: a.id, titulo: a.titulo, mensagem: a.mensagem.replace('{{valor}}', formatar(v, a.formato)), impacto });
-    }
-    return {
-      avaliado_em: new Date().toISOString(),
-      janela: '5 minutos',
-      campanhas_no_ar: campanhas.map((c) => c.labels.campanha).filter(Boolean),
-      alertas: ativos,
-    };
+    return this.consultas.alertas(j, filtros);
   }
 
   @Get(':id/custo')
@@ -167,18 +123,6 @@ export class JornadasController {
 function publico(i: Indicador, tecnico: boolean) {
   const { consulta, ...resto } = i;
   return tecnico ? i : resto;
-}
-
-function arred(v: number | null, casas = 0) {
-  if (v == null) return null;
-  const f = 10 ** casas;
-  return Math.round(v * f) / f;
-}
-
-export function formatar(v: number, formato: string): string {
-  if (formato === 'percentual') return `${(v * 100).toFixed(0)}%`;
-  if (formato === 'segundos') return `${v.toFixed(0)} s`;
-  return Math.round(v).toLocaleString('pt-BR');
 }
 
 export type { Jornada };

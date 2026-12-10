@@ -13,6 +13,9 @@ import { config } from './config';
 import { AutenticacaoGuard, OrigemGuard, SessaoController } from './auth';
 import { Catalogo } from './catalogo';
 import { Fontes } from './fontes';
+import { Consultas } from './consultas';
+import { Assistente } from './assistente/assistente.service';
+import { AssistenteController } from './assistente/assistente.controller';
 import { JornadasController } from './jornadas.controller';
 import { CatalogoController } from './catalogo.controller';
 
@@ -35,10 +38,12 @@ class ErrosFilter implements ExceptionFilter {
 
 @Module({
   imports: [ThrottlerModule.forRoot([{ name: 'default', ttl: 60_000, limit: 300 }])],
-  controllers: [SessaoController, JornadasController, CatalogoController],
+  controllers: [SessaoController, JornadasController, CatalogoController, AssistenteController],
   providers: [
     Fontes,
     Catalogo,
+    Consultas,
+    Assistente,
     { provide: APP_GUARD, useClass: ThrottlerGuard },
     { provide: APP_GUARD, useClass: OrigemGuard },
     { provide: APP_GUARD, useClass: AutenticacaoGuard },

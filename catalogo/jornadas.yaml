@@ -34,6 +34,15 @@ jornadas:
 
     campanhas_no_ar: sum by (campanha) (increase(app_sessao_inicio_total{campanha!="organico"}[5m])) > 0
 
+    # Perguntas que o assistente de IA oferece quando o chat está vazio.
+    assistente:
+      perguntas_iniciais:
+        - Por que a campanha de verão está convertendo pouco?
+        - Quantos clientes desistiram esperando a simulação na última hora?
+        - Qual versão do app deixa a simulação mais lenta?
+      # Indicadores sugeridos quando a resposta usa o funil.
+      relacionados_funil: [tempo_abertura_tela2, conversao_tela1_tela2, conversao_jornada]
+
     grafico_principal:
       titulo: Quantos clientes seguem da oferta para a simulação × quanto a simulação demora para abrir
       esquerda: conversao_tela1_tela2
@@ -47,6 +56,7 @@ jornadas:
         bom_quando: maior
         padrao: true
         consulta: sum(increase(app_jornada_etapa_total{etapa="1_abertura_app", {{filtros}}}[{{periodo}}]))
+        relacionados: [conversao_jornada, sessoes_sem_crash]
       - id: compras
         nome: Compras concluídas
         pergunta: Quantos clientes chegaram ao fim da jornada?
@@ -54,6 +64,7 @@ jornadas:
         bom_quando: maior
         padrao: true
         consulta: sum(increase(app_jornada_etapa_total{etapa="5_compra", {{filtros}}}[{{periodo}}]))
+        relacionados: [conversao_jornada, conversao_tela1_tela2]
       - id: conversao_jornada
         nome: Conversão da jornada
         pergunta: Quantos de cada 100 clientes que abrem o app compram?
@@ -61,6 +72,7 @@ jornadas:
         bom_quando: maior
         padrao: true
         consulta: sum(increase(app_jornada_etapa_total{etapa="5_compra", {{filtros}}}[{{periodo}}])) / sum(increase(app_jornada_etapa_total{etapa="1_abertura_app", {{filtros}}}[{{periodo}}]))
+        relacionados: [conversao_tela1_tela2, tempo_abertura_tela2, desistencias_tela2]
       - id: desistencias_tela2
         nome: Desistiram esperando a simulação
         pergunta: Quantos clientes saíram enquanto a tela de simulação carregava?
@@ -68,6 +80,7 @@ jornadas:
         bom_quando: menor
         padrao: true
         consulta: sum(increase(app_tela_abandono_total{etapa="3_tela_simulacao", {{filtros}}}[{{periodo}}]))
+        relacionados: [tempo_abertura_tela2, conversao_tela1_tela2]
       - id: conversao_tela1_tela2
         nome: Seguem da oferta para a simulação
         pergunta: Dos clientes que viram a oferta, quantos conseguem ver a simulação?
@@ -75,6 +88,7 @@ jornadas:
         bom_quando: maior
         padrao: false
         consulta: sum(increase(app_jornada_etapa_total{etapa="3_tela_simulacao", {{filtros}}}[{{periodo}}])) / sum(increase(app_jornada_etapa_total{etapa="2_tela_oferta", {{filtros}}}[{{periodo}}]))
+        relacionados: [tempo_abertura_tela2, desistencias_tela2]
       - id: tempo_abertura_tela2
         nome: Tempo para a simulação abrir
         pergunta: Em quanto tempo a tela de simulação fica pronta para 95% dos clientes?
@@ -82,6 +96,7 @@ jornadas:
         bom_quando: menor
         padrao: false
         consulta: histogram_quantile(0.95, sum by (le) (increase(app_tela_ttfd_seconds_bucket{etapa="3_tela_simulacao", {{filtros}}}[{{periodo}}])))
+        relacionados: [desistencias_tela2, conversao_tela1_tela2]
       - id: sessoes_sem_crash
         nome: Sessões sem crash
         pergunta: Em quantas sessões o app não fechou sozinho?
@@ -89,6 +104,7 @@ jornadas:
         bom_quando: maior
         padrao: false
         consulta: 1 - sum(increase(app_crash_total{ {{filtros}} }[{{periodo}}])) / sum(increase(app_sessao_inicio_total{ {{filtros}} }[{{periodo}}]))
+        relacionados: [clientes_abriram, conversao_jornada]
 
     # Avaliados sempre nos últimos 5 minutos, com os filtros escolhidos.
     alertas:

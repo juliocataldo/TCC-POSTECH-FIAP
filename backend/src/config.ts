@@ -26,6 +26,19 @@ export const config = {
   catalogoArquivo: process.env.CATALOGO_ARQUIVO ?? '/app/catalogo/jornadas.yaml',
   dadosDir: process.env.DADOS_DIR ?? '/data',
   timeoutConsultaMs: 10_000,
+  // Assistente de IA. Desligado se não houver provedor configurado (fail secure).
+  assistente: {
+    provedor: (process.env.LLM_PROVEDOR || (process.env.ANTHROPIC_API_KEY ? 'anthropic' : 'desligado')) as 'anthropic' | 'gemini' | 'ollama' | 'desligado',
+    modelo: process.env.LLM_MODELO ?? '',
+    ollamaUrl: process.env.OLLAMA_URL ?? 'http://ollama:11434',
+    limitePorDia: Number(process.env.ASSISTENTE_LIMITE_DIA ?? 200),
+    maxRodadas: 8,
+    timeoutMs: 120_000,
+  },
 };
+
+if (!['anthropic', 'gemini', 'ollama', 'desligado'].includes(config.assistente.provedor)) {
+  throw new Error('LLM_PROVEDOR deve ser anthropic, gemini, ollama ou desligado.');
+}
 
 export type Perfil = 'negocio' | 'tecnico';
