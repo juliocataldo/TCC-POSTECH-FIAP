@@ -124,6 +124,17 @@ services:
       ORIGEM_PERMITIDA: http://localhost:8080
       CATALOGO_ARQUIVO: /app/catalogo/jornadas.yaml
       DADOS_DIR: /data
+      # Assistente de IA (opcional). Sem provedor configurado, o chat fica desligado.
+      LLM_PROVEDOR: ${LLM_PROVEDOR:-}
+      LLM_MODELO: ${LLM_MODELO:-}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      OLLAMA_URL: http://ollama:11434
+      ASSISTENTE_LIMITE_DIA: ${ASSISTENTE_LIMITE_DIA:-200}
+      # CA do proxy corporativo em tempo de execução (chamada à API do LLM). Arquivo vazio = ignorado.
+      NODE_EXTRA_CA_CERTS: /run/secrets/corp_ca
+    secrets:
+      - corp_ca
     volumes:
       - ./catalogo:/app/catalogo:ro
       - backend-data:/data
@@ -134,8 +145,23 @@ services:
       - loki
       - tempo
 
+  # Modelo local para o assistente (opcional): docker compose --profile ia-local up -d
+  # Sem porta publicada: só o backend fala com ele pela rede interna do compose.
+  ollama:
+    <<: *hardening
+    image: ollama/ollama:0.40.21
+    profiles: ["ia-local"]
+    environment:
+      OLLAMA_HOST: 0.0.0.0:11434
+      # Inclui a CA do proxy corporativo (se houver) para baixar modelos com TLS verificado.
+      SSL_CERT_DIR: /etc/ssl/certs:/run/secrets
+    secrets:
+      - corp_ca
+    volumes:
+      - ollama-data:/root/.ollama
+
 secrets:
-  # Opcional: CA raiz do proxy TLS corporativo, usada só no build do gerador.
+  # Opcional: CA raiz do proxy TLS corporativo (build das imagens Node e chamadas de saída).
   # Sem CORP_CA_FILE, aponta para um arquivo vazio e o build segue normal.
   corp_ca:
     file: ${CORP_CA_FILE:-./gerador-sintetico/.sem-ca}
@@ -146,3 +172,4 @@ volumes:
   mimir-data:
   grafana-data:
   backend-data:
+  ollama-data:
