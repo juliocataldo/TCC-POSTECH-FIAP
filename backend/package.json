@@ -1,0 +1,30 @@
+{
+  "name": "obs-negocio-backend",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Backend fino: traduz o catálogo de jornadas em consultas e devolve só agregados.",
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "start": "node dist/main.js"
+  },
+  "dependencies": {
+    "@nestjs/common": "11.2.12",
+    "@nestjs/core": "11.2.12",
+    "@nestjs/platform-express": "11.2.12",
+    "@nestjs/throttler": "6.8.0",
+    "class-transformer": "0.5.1",
+    "class-validator": "0.15.1",
+    "cookie-parser": "1.4.7",
+    "helmet": "9.0.0",
+    "jose": "6.3.1",
+    "reflect-metadata": "0.2.2",
+    "rxjs": "7.8.2",
+    "yaml": "2.9.1"
+  },
+  "devDependencies": {
+    "@types/cookie-parser": "1.4.10",
+    "@types/express": "5.0.6",
+    "@types/node": "24.19.5",
+    "typescript": "5.9.3"
+  }
+}

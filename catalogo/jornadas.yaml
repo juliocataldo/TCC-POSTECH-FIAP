@@ -1,41 +1,130 @@
-# RASCUNHO do catálogo de jornadas (consumido pelo backend na Fase 3).
-# Liga a linguagem do negócio (jornada, etapa, campanha) aos sinais técnicos.
-# O time técnico cadastra métricas aqui; o negócio escolhe o que acompanhar.
-# Dados de laboratório: nomes e números são sintéticos.
-versao: 1
+# Catálogo de jornadas: liga a linguagem do negócio (jornada, etapa, campanha)
+# aos sinais técnicos. O time técnico cadastra indicadores; o negócio escolhe
+# quais acompanhar. O backend lê este arquivo (somente leitura) e soma os
+# indicadores cadastrados pela interface, que ficam no volume de dados.
+#
+# Placeholders aceitos nas consultas:
+#   {{filtros}}  -> matchers de label montados pelo backend a partir de valores validados
+#   {{periodo}}  -> janela de tempo escolhida (lista fechada: 15m, 1h, 6h, 24h, 7d)
+# O cliente nunca envia texto de consulta; só escolhe indicador, período e filtros.
+versao: 2
 jornadas:
   - id: campanha-app-varejo
     nome: Jornada da campanha no app
+    descricao: Do clique na campanha até a compra concluída no app (Android e iOS).
     dono_negocio: marketing-growth
     dono_tecnico: sre
-    app: app-mobile
     etapas:
-      - { id: 1_abertura_app,   nome: "Abertura do app" }
-      - { id: 2_tela_oferta,    nome: "Tela de oferta (tela 1)" }
-      - { id: 3_tela_simulacao, nome: "Tela de simulação (tela 2)", servicos: [api-ofertas] }
-      - { id: 4_cadastro,       nome: "Cadastro" }
-      - { id: 5_compra,         nome: "Compra concluída" }
-    filtros: [campanha, os, versao_app]
+      - { id: 1_abertura_app, nome: "Abertura do app" }
+      - { id: 2_tela_oferta, nome: "Tela de oferta (tela 1)" }
+      - { id: 3_tela_simulacao, nome: "Tela de simulação (tela 2)" }
+      - { id: 4_cadastro, nome: "Cadastro" }
+      - { id: 5_compra, nome: "Compra concluída" }
+    filtros:
+      - { id: campanha, nome: Origem }
+      - { id: os, nome: Sistema }
+      - { id: versao_app, nome: Versão do app }
+    metrica_referencia: app_jornada_etapa_total
+
+    funil:
+      clientes: sum by (etapa) (increase(app_jornada_etapa_total{ {{filtros}} }[{{periodo}}]))
+      desistencias: sum by (etapa) (increase(app_tela_abandono_total{ {{filtros}} }[{{periodo}}]))
+      abertura_p95: histogram_quantile(0.95, sum by (etapa, le) (increase(app_tela_ttfd_seconds_bucket{ {{filtros}} }[{{periodo}}])))
+      limite_abertura_segundos: 3
+
+    campanhas_no_ar: sum by (campanha) (increase(app_sessao_inicio_total{campanha!="organico"}[5m])) > 0
+
+    grafico_principal:
+      titulo: Quantos clientes seguem da oferta para a simulação × quanto a simulação demora para abrir
+      esquerda: conversao_tela1_tela2
+      direita: tempo_abertura_tela2
+
     indicadores:
-      - id: clientes_por_etapa
-        pergunta: "Quantos clientes chegaram a cada etapa?"
-        tipo: promql
-        consulta: sum by (etapa) (increase(app_jornada_etapa_total{ {{filtros}} }[{{periodo}}]))
-      - id: desistencia_esperando_tela
-        pergunta: "Quantos clientes desistiram esperando uma tela carregar?"
-        tipo: promql
-        consulta: sum by (etapa) (increase(app_tela_abandono_total{ {{filtros}} }[{{periodo}}]))
-      - id: tempo_abertura_tela_p95
-        pergunta: "Quanto tempo a tela leva para ficar utilizável (95% dos clientes)?"
-        tipo: promql
-        unidade: segundos
-        consulta: histogram_quantile(0.95, sum by (etapa, le) (increase(app_tela_ttfd_seconds_bucket{ {{filtros}} }[{{periodo}}])))
+      - id: clientes_abriram
+        nome: Clientes que abriram o app
+        pergunta: Quantos clientes chegaram a ver a primeira tela?
+        formato: numero
+        bom_quando: maior
+        padrao: true
+        consulta: sum(increase(app_jornada_etapa_total{etapa="1_abertura_app", {{filtros}}}[{{periodo}}]))
+      - id: compras
+        nome: Compras concluídas
+        pergunta: Quantos clientes chegaram ao fim da jornada?
+        formato: numero
+        bom_quando: maior
+        padrao: true
+        consulta: sum(increase(app_jornada_etapa_total{etapa="5_compra", {{filtros}}}[{{periodo}}]))
+      - id: conversao_jornada
+        nome: Conversão da jornada
+        pergunta: Quantos de cada 100 clientes que abrem o app compram?
+        formato: percentual
+        bom_quando: maior
+        padrao: true
+        consulta: sum(increase(app_jornada_etapa_total{etapa="5_compra", {{filtros}}}[{{periodo}}])) / sum(increase(app_jornada_etapa_total{etapa="1_abertura_app", {{filtros}}}[{{periodo}}]))
+      - id: desistencias_tela2
+        nome: Desistiram esperando a simulação
+        pergunta: Quantos clientes saíram enquanto a tela de simulação carregava?
+        formato: numero
+        bom_quando: menor
+        padrao: true
+        consulta: sum(increase(app_tela_abandono_total{etapa="3_tela_simulacao", {{filtros}}}[{{periodo}}]))
+      - id: conversao_tela1_tela2
+        nome: Seguem da oferta para a simulação
+        pergunta: Dos clientes que viram a oferta, quantos conseguem ver a simulação?
+        formato: percentual
+        bom_quando: maior
+        padrao: false
+        consulta: sum(increase(app_jornada_etapa_total{etapa="3_tela_simulacao", {{filtros}}}[{{periodo}}])) / sum(increase(app_jornada_etapa_total{etapa="2_tela_oferta", {{filtros}}}[{{periodo}}]))
+      - id: tempo_abertura_tela2
+        nome: Tempo para a simulação abrir
+        pergunta: Em quanto tempo a tela de simulação fica pronta para 95% dos clientes?
+        formato: segundos
+        bom_quando: menor
+        padrao: false
+        consulta: histogram_quantile(0.95, sum by (le) (increase(app_tela_ttfd_seconds_bucket{etapa="3_tela_simulacao", {{filtros}}}[{{periodo}}])))
       - id: sessoes_sem_crash
-        pergunta: "Qual o percentual de sessões sem crash?"
-        tipo: promql
+        nome: Sessões sem crash
+        pergunta: Em quantas sessões o app não fechou sozinho?
+        formato: percentual
+        bom_quando: maior
+        padrao: false
         consulta: 1 - sum(increase(app_crash_total{ {{filtros}} }[{{periodo}}])) / sum(increase(app_sessao_inicio_total{ {{filtros}} }[{{periodo}}]))
-      - id: chamadas_lentas_backend
-        pergunta: "Quais chamadas do backend deixam a tela lenta?"
-        tipo: traceql
-        publico: tecnico
-        consulta: '{resource.service.name="api-ofertas" && kind=server && duration > 10s}'
+
+    # Avaliados sempre nos últimos 5 minutos, com os filtros escolhidos.
+    alertas:
+      - id: tela_simulacao_lenta
+        titulo: A tela de simulação está lenta
+        mensagem: "95% dos clientes esperam até {{valor}} para a tela de simulação abrir. O normal é até 3 s."
+        consulta: histogram_quantile(0.95, sum by (le) (increase(app_tela_ttfd_seconds_bucket{etapa="3_tela_simulacao", {{filtros}}}[5m])))
+        operador: ">"
+        limite: 10
+        formato: segundos
+        impacto:
+          mensagem: "{{valor}} clientes desistiram esperando essa tela nos últimos 5 minutos."
+          consulta: sum(increase(app_tela_abandono_total{etapa="3_tela_simulacao", {{filtros}}}[5m]))
+          formato: numero
+      - id: poucos_chegam_simulacao
+        titulo: Poucos clientes chegam à simulação
+        mensagem: "Só {{valor}} dos clientes que viram a oferta chegaram à simulação. O normal fica acima de 55%."
+        consulta: sum(increase(app_jornada_etapa_total{etapa="3_tela_simulacao", {{filtros}}}[5m])) / sum(increase(app_jornada_etapa_total{etapa="2_tela_oferta", {{filtros}}}[5m]))
+        operador: "<"
+        limite: 0.4
+        formato: percentual
+
+    custo:
+      observacao: Preços de referência HIPOTÉTICOS do laboratório. Troque pelos valores do contrato antes de usar em decisão.
+      precos_referencia_usd:
+        por_milhao_spans: 0.30
+        por_milhao_logs: 0.50
+        por_mil_series_ativas_mes: 8.00
+      consultas:
+        spans: sum(increase(otelcol_receiver_accepted_spans_total[{{periodo}}]))
+        logs: sum(increase(otelcol_receiver_accepted_log_records_total[{{periodo}}]))
+        pontos_metrica: sum(increase(otelcol_receiver_accepted_metric_points_total[{{periodo}}]))
+        series_ativas: count({__name__=~"app_.+"})
+
+    diagnostico:
+      traceql: '{resource.service.name="api-ofertas" && kind=server && duration > 5s} | select(span.http.route)'
+      logs:
+        crashes: sum(count_over_time({service_name="app-mobile"} |= "Crash" [{{periodo}}]))
+        consultas_lentas: sum(count_over_time({service_name="api-ofertas"} |= "Consulta lenta" [{{periodo}}]))

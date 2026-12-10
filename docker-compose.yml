@@ -108,6 +108,32 @@ services:
     depends_on:
       - otel-collector
 
+  # Backend fino + front de negócio (mesma origem). Só ele fala com Mimir, Loki e Tempo.
+  backend:
+    <<: *hardening
+    build:
+      context: ./backend
+      secrets:
+        - corp_ca
+    read_only: true
+    cap_drop: ["ALL"]
+    environment:
+      JWT_SEGREDO: ${JWT_SEGREDO:?Defina JWT_SEGREDO no .env}
+      CHAVE_NEGOCIO: ${CHAVE_NEGOCIO:?Defina CHAVE_NEGOCIO no .env}
+      CHAVE_TECNICO: ${CHAVE_TECNICO:?Defina CHAVE_TECNICO no .env}
+      ORIGEM_PERMITIDA: http://localhost:8080
+      CATALOGO_ARQUIVO: /app/catalogo/jornadas.yaml
+      DADOS_DIR: /data
+    volumes:
+      - ./catalogo:/app/catalogo:ro
+      - backend-data:/data
+    ports:
+      - "127.0.0.1:8080:8080"
+    depends_on:
+      - mimir
+      - loki
+      - tempo
+
 secrets:
   # Opcional: CA raiz do proxy TLS corporativo, usada só no build do gerador.
   # Sem CORP_CA_FILE, aponta para um arquivo vazio e o build segue normal.
@@ -119,3 +145,4 @@ volumes:
   loki-data:
   mimir-data:
   grafana-data:
+  backend-data:
