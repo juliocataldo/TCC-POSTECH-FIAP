@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Jornadas do app · observabilidade de negócio</title>
+  <link rel="stylesheet" href="app.css">
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <header class="topo">
+    <div>
+      <strong>Jornadas do app</strong>
+      <span class="sub">Observabilidade de negócio · XPTO</span>
+      <span class="selo">dados sintéticos</span>
+    </div>
+    <div id="sessao" hidden>
+      <span id="perfil-atual" class="perfil"></span>
+      <button id="sair" class="link">Sair</button>
+    </div>
+  </header>
+
+  <main>
+    <!-- Login -->
+    <section id="tela-login" class="cartao login" hidden>
+      <h1>Entrar</h1>
+      <p class="sub">Escolha seu perfil e informe a chave de acesso do laboratório.</p>
+      <form id="form-login">
+        <label>Perfil
+          <select name="perfil">
+            <option value="negocio">Negócio (marketing, growth, produto)</option>
+            <option value="tecnico">Técnico (SRE, desenvolvimento)</option>
+          </select>
+        </label>
+        <label>Chave de acesso
+          <input name="chave" type="password" autocomplete="current-password" required minlength="16" maxlength="256">
+        </label>
+        <button type="submit">Entrar</button>
+        <p id="erro-login" class="erro" hidden></p>
+      </form>
+    </section>
+
+    <!-- Painel -->
+    <section id="tela-painel" hidden>
+      <div class="titulo-jornada">
+        <div>
+          <h1 id="nome-jornada"></h1>
+          <p id="desc-jornada" class="sub"></p>
+        </div>
+        <div class="controles">
+          <label>Período
+            <select id="periodo">
+              <option value="15m">Últimos 15 min</option>
+              <option value="1h" selected>Última hora</option>
+              <option value="6h">Últimas 6 h</option>
+              <option value="24h">Últimas 24 h</option>
+              <option value="7d">Últimos 7 dias</option>
+            </select>
+          </label>
+          <span id="filtros"></span>
+        </div>
+      </div>
+
+      <div id="campanha-no-ar" class="info" hidden></div>
+      <div id="alertas"></div>
+
+      <div class="linha-titulo">
+        <h2>Os números que você acompanha</h2>
+        <button id="abrir-escolha" class="secundario">Escolher indicadores</button>
+      </div>
+      <section id="escolha" class="cartao" hidden>
+        <p class="sub">Marque o que quer ver no topo do painel. Indicadores novos aparecem aqui quando o time técnico os cadastra.</p>
+        <div id="lista-escolha" class="lista-escolha"></div>
+        <button id="salvar-escolha">Salvar escolha</button>
+      </section>
+      <div id="cartoes" class="cartoes"></div>
+
+      <section class="cartao">
+        <h2 id="titulo-grafico"></h2>
+        <div id="grafico" class="grafico"></div>
+        <div id="legenda-grafico" class="legenda"></div>
+      </section>
+
+      <section class="cartao">
+        <h2>Onde os clientes ficam pelo caminho</h2>
+        <p class="sub">Cada etapa mostra quantos clientes viram a tela, quantos desistiram enquanto ela carregava e em quanto tempo ela abre para 95% deles.</p>
+        <div id="funil" class="funil"></div>
+      </section>
+
+      <section id="area-tecnica" hidden>
+        <section class="cartao">
+          <h2>Diagnóstico técnico</h2>
+          <div id="diagnostico"></div>
+        </section>
+        <section class="cartao">
+          <h2>Cadastrar um indicador no catálogo</h2>
+          <p class="sub">O indicador fica disponível para o negócio escolher. A consulta é PromQL sobre métricas <code>app_*</code>, deve usar <code>{{filtros}}</code> e <code>{{periodo}}</code> e devolver um único número.</p>
+          <form id="form-indicador" class="form-grade">
+            <label>Identificador <input name="id" required pattern="[a-z][a-z0-9_]{2,39}" placeholder="crashes_android"></label>
+            <label>Nome para o negócio <input name="nome" required minlength="3" maxlength="80" placeholder="Crashes no Android"></label>
+            <label class="largo">Pergunta que ele responde <input name="pergunta" required minlength="5" maxlength="200" placeholder="Quantas vezes o app fechou sozinho no Android?"></label>
+            <label>Formato
+              <select name="formato"><option value="numero">Número</option><option value="percentual">Percentual</option><option value="segundos">Segundos</option></select>
+            </label>
+            <label>Bom quando é
+              <select name="bom_quando"><option value="maior">Maior</option><option value="menor">Menor</option></select>
+            </label>
+            <label class="largo">Consulta
+              <textarea name="consulta" rows="3" required minlength="10" maxlength="1000"></textarea>
+            </label>
+            <p class="sub largo">Métricas disponíveis: <span id="metricas-disponiveis"></span></p>
+            <div class="largo acoes">
+              <button type="button" id="testar-indicador" class="secundario">Testar</button>
+              <button type="submit">Cadastrar</button>
+              <span id="resultado-indicador"></span>
+            </div>
+          </form>
+          <div id="cadastrados"></div>
+        </section>
+      </section>
+
+      <details class="cartao custo">
+        <summary>Quanto custa observar esta jornada <span class="sub">(estimativa)</span></summary>
+        <div id="custo"></div>
+      </details>
+
+      <p class="rodape sub" id="atualizado"></p>
+    </section>
+  </main>
+</body>
+</html>

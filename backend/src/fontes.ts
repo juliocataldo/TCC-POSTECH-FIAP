@@ -56,14 +56,26 @@ export class Fontes {
   }
 
   async promValoresLabel(label: string, metrica: string): Promise<string[]> {
-    const url = `${config.mimirUrl}/api/v1/label/${encodeURIComponent(label)}/values`;
-    const r = await this.post(url, { 'match[]': metrica, start: String(Date.now() / 1000 - 24 * 3600) });
+    const p = new URLSearchParams({ 'match[]': metrica, start: String(Math.floor(Date.now() / 1000 - 24 * 3600)) });
+    const r = await this.get(`${config.mimirUrl}/api/v1/label/${encodeURIComponent(label)}/values?${p}`);
     return r.data as string[];
   }
 
   async promNomesMetricas(): Promise<string[]> {
-    const r = await this.post(`${config.mimirUrl}/api/v1/label/__name__/values`, {});
+    const r = await this.get(`${config.mimirUrl}/api/v1/label/__name__/values`);
     return r.data as string[];
+  }
+
+  private async get(url: string): Promise<any> {
+    let resp: Response;
+    try {
+      resp = await fetch(url, { signal: AbortSignal.timeout(config.timeoutConsultaMs) });
+    } catch {
+      throw new ServiceUnavailableException('Fonte de dados indisponível no momento.');
+    }
+    const corpo = await resp.json().catch(() => null);
+    if (!resp.ok || !corpo || corpo.status === 'error') throw new ServiceUnavailableException('Fonte de dados indisponível no momento.');
+    return corpo;
   }
 
   async lokiInstantaneo(consulta: string): Promise<number | null> {

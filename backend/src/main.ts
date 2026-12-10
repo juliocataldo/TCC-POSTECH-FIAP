@@ -28,7 +28,7 @@ class ErrosFilter implements ExceptionFilter {
       res.status(e.getStatus()).json({ erro: String(msg).slice(0, 300) });
       return;
     }
-    this.log.error(`Erro inesperado: ${(e as Error)?.name ?? 'desconhecido'}`);
+    this.log.error(`Erro inesperado: ${(e as Error)?.name ?? 'desconhecido'}: ${String((e as Error)?.message).slice(0, 200)}`);
     res.status(HttpStatus.INTERNAL_SERVER_ERROR).json({ erro: 'Erro interno.' });
   }
 }
@@ -60,8 +60,12 @@ async function iniciar() {
           connectSrc: ["'self'"],
           frameAncestors: ["'none'"],
           formAction: ["'self'"],
+          // Em http://localhost não há TLS: forçar upgrade quebraria o laboratório.
+          upgradeInsecureRequests: config.cookieSeguro ? [] : null,
         },
       },
+      // HSTS só faz sentido servido por HTTPS (produção atrás de TLS).
+      hsts: config.cookieSeguro,
     }),
   );
   app.use(cookieParser());
