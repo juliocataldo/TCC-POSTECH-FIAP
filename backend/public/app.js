@@ -362,11 +362,16 @@ $('#fechar-transparencia').addEventListener('click', () => $('#tela-app').classL
 
 function abrirAba(aba) {
   for (const b of document.querySelectorAll('.abas button')) b.classList.toggle('ativa', b.dataset.aba === aba);
-  for (const nome of ['chats', 'painel', 'perguntas']) $(`#aba-${nome}`).hidden = nome !== aba;
+  for (const nome of ['chats', 'painel', 'perguntas', 'campanhas']) $(`#aba-${nome}`).hidden = nome !== aba;
   const painel = aba === 'painel';
+  const campanhas = aba === 'campanhas';
   $('#tela-painel').hidden = !painel;
-  $('#vista-chat').hidden = painel;
-  $('#tela-app').classList.toggle('modo-painel', painel);
+  $('#vista-campanhas').hidden = !campanhas;
+  $('#vista-chat').hidden = painel || campanhas;
+  // Painel e Campanhas usam a largura toda (a transparência técnica descreve respostas do chat).
+  $('#tela-app').classList.toggle('modo-painel', painel || campanhas);
+  $('#tela-app').classList.toggle('modo-campanhas', campanhas);
+  if (campanhas) carregarCampanhas();
 }
 for (const b of document.querySelectorAll('.abas button')) b.addEventListener('click', () => abrirAba(b.dataset.aba));
 for (const b of document.querySelectorAll('[data-ir]')) {
@@ -633,4 +638,267 @@ $('#apagar-chats').addEventListener('click', async () => {
   if (!confirm('Apagar todo o seu histórico de conversas? Não dá para desfazer.')) return;
   await api('/api/assistente/conversas', { method: 'DELETE' }).catch(() => null);
   novoChat();
+});
+
+// ---------- Campanhas ----------
+// Só o perfil de negócio vê os botões de escrita; o servidor também recusa (403) para o técnico.
+const ROTULO_CANAL = { push: 'Push', email: 'E-mail', redes_sociais: 'Redes sociais', midia_paga: 'Mídia paga', crm: 'CRM', parceiros: 'Parceiros', outro: 'Outro' };
+const ROTULO_STATUS = { planejada: 'planejada', ativa: 'no ar', terminada: 'terminou, falta encerrar', encerrada: 'encerrada' };
+const dataHora = (iso) => new Date(iso).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+const pct = (v) => (v == null ? '—' : `${(v * 100).toLocaleString('pt-BR', { maximumFractionDigits: 1 })}%`);
+const num = (v, casas = 0) => (v == null ? '—' : v.toLocaleString('pt-BR', { maximumFractionDigits: casas }));
+// datetime-local trabalha no horário local; a API recebe ISO em UTC.
+const paraLocal = (iso) => {
+  const d = new Date(iso);
+  return new Date(d.getTime() - d.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
+};
+estado.campanhas = [];
+estado.editando = null;
+
+async function carregarCampanhas() {
+  const negocio = estado.perfil === 'negocio';
+  $('#nova-campanha').hidden = !negocio;
+  let r;
+  try {
+    r = await api(`/api/campanhas?jornada=${encodeURIComponent(estado.jornada)}`);
+  } catch (e) {
+    $('#erro-campanhas').textContent = e.message;
+    $('#erro-campanhas').hidden = false;
+    return;
+  }
+  $('#erro-campanhas').hidden = true;
+  estado.campanhas = r.campanhas;
+  const sel = $('#canal-campanha');
+  if (!sel.childElementCount) for (const c of r.canais) sel.append(el('option', { value: c, text: ROTULO_CANAL[c] ?? c }));
+  // Sugestões de etiqueta: valores de origem que o app já envia (filtro "campanha" do catálogo).
+  const lista = $('#etiquetas-vistas');
+  lista.replaceChildren();
+  for (const v of estado.detalhe.filtros.find((f) => f.id === 'campanha')?.valores ?? []) if (v.startsWith('campanha_')) lista.append(el('option', { value: v }));
+
+  const corpo = $('#tabela-campanhas');
+  corpo.replaceChildren();
+  const lateral = $('#lista-campanhas-lateral');
+  lateral.replaceChildren();
+  if (!r.campanhas.length) {
+    corpo.append(el('tr', {}, el('td', { colspan: '6', class: 'sub', text: negocio ? 'Nenhuma campanha cadastrada. Use "Nova campanha".' : 'Nenhuma campanha cadastrada pelo negócio ainda.' })));
+  }
+  for (const c of r.campanhas) {
+    const cb = el('input', { type: 'checkbox', value: c.id, 'aria-label': `Comparar ${c.nome}` });
+    cb.addEventListener('change', atualizarBotaoComparar);
+    const acoes = el('div', { class: 'acoes-linha' });
+    const botao = (rotulo, classe, fn) => {
+      const b = el('button', { type: 'button', class: classe, text: rotulo });
+      b.addEventListener('click', fn);
+      acoes.append(b);
+    };
+    botao('Ver', 'secundario', () => verCampanha(c.id));
+    if (negocio && c.status !== 'encerrada') {
+      botao('Editar', 'secundario', () => editarCampanha(c));
+      if (c.status === 'ativa' || c.status === 'terminada') botao('Encerrar', '', () => encerrarCampanha(c));
+      botao('Apagar', 'link', () => apagarCampanha(c));
+    }
+    corpo.append(el('tr', {},
+      el('td', {}, cb),
+      el('td', {}, el('strong', { text: c.nome }), el('br'), el('span', { class: 'sub', text: c.etiqueta })),
+      el('td', { text: ROTULO_CANAL[c.canal] ?? c.canal }),
+      el('td', { class: 'sub', text: `${dataHora(c.inicio)} a ${dataHora(c.fim)}` }),
+      el('td', {}, el('span', { class: `status ${c.status}`, text: ROTULO_STATUS[c.status] ?? c.status })),
+      el('td', {}, acoes)));
+    const item = el('button', { type: 'button', class: 'item' }, el('span', { class: 'titulo-chat', text: c.nome }), el('span', { class: 'sub', text: ROTULO_STATUS[c.status] ?? c.status }));
+    item.addEventListener('click', () => verCampanha(c.id));
+    lateral.append(el('li', {}, item));
+  }
+  atualizarBotaoComparar();
+}
+
+function selecionadas() {
+  return [...document.querySelectorAll('#tabela-campanhas input[type=checkbox]:checked')].map((c) => c.value);
+}
+function atualizarBotaoComparar() {
+  const n = selecionadas().length;
+  $('#comparar-campanhas').disabled = n < 2 || n > 6;
+}
+
+$('#nova-campanha').addEventListener('click', () => {
+  estado.editando = null;
+  const f = $('#form-campanha');
+  f.reset();
+  $('#titulo-form-campanha').textContent = 'Nova campanha';
+  const agora = new Date();
+  f.inicio.value = paraLocal(agora.toISOString());
+  f.fim.value = paraLocal(new Date(agora.getTime() + 7 * 86_400_000).toISOString());
+  $('#erro-campanha').textContent = '';
+  f.hidden = false;
+  f.nome.focus();
+});
+$('#cancelar-campanha').addEventListener('click', () => { $('#form-campanha').hidden = true; });
+
+function editarCampanha(c) {
+  estado.editando = c.id;
+  const f = $('#form-campanha');
+  $('#titulo-form-campanha').textContent = `Editar ${c.nome}`;
+  f.nome.value = c.nome;
+  f.etiqueta.value = c.etiqueta;
+  f.canal.value = c.canal;
+  f.objetivo.value = c.objetivo ?? '';
+  f.inicio.value = paraLocal(c.inicio);
+  f.fim.value = paraLocal(c.fim);
+  $('#erro-campanha').textContent = '';
+  f.hidden = false;
+  f.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+$('#form-campanha').addEventListener('submit', async (ev) => {
+  ev.preventDefault();
+  const f = ev.target;
+  const corpo = {
+    nome: f.nome.value.trim(),
+    etiqueta: f.etiqueta.value.trim(),
+    jornada: estado.jornada,
+    canal: f.canal.value,
+    inicio: new Date(f.inicio.value).toISOString(),
+    fim: new Date(f.fim.value).toISOString(),
+    ...(f.objetivo.value.trim() ? { objetivo: f.objetivo.value.trim() } : {}),
+  };
+  try {
+    await api(estado.editando ? `/api/campanhas/${encodeURIComponent(estado.editando)}` : '/api/campanhas', {
+      method: estado.editando ? 'PUT' : 'POST', body: JSON.stringify(corpo),
+    });
+    f.hidden = true;
+    carregarCampanhas();
+  } catch (e) {
+    $('#erro-campanha').textContent = e.message;
+  }
+});
+
+async function encerrarCampanha(c) {
+  if (!confirm(`Encerrar "${c.nome}"? O resultado fica congelado num snapshot e a campanha não pode mais ser editada.`)) return;
+  try {
+    await api(`/api/campanhas/${encodeURIComponent(c.id)}/encerramento`, { method: 'POST' });
+    await carregarCampanhas();
+    verCampanha(c.id);
+  } catch (e) { alert(e.message); }
+}
+
+async function apagarCampanha(c) {
+  if (!confirm(`Apagar "${c.nome}"? Não dá para desfazer.`)) return;
+  await api(`/api/campanhas/${encodeURIComponent(c.id)}`, { method: 'DELETE' }).catch((e) => alert(e.message));
+  $('#campanha-detalhe').replaceChildren();
+  carregarCampanhas();
+}
+
+function blocoBarras(titulo, linhas, { pior = null } = {}) {
+  const caixa = el('div', { class: 'bloco' }, el('div', { class: 'sub', text: titulo }));
+  const max = Math.max(...linhas.map((l) => l.valor ?? 0), 0) || 1;
+  for (const l of linhas) {
+    const barra = el('div', { class: 'barra' }, el('div', { class: l.rotulo === pior ? 'pior' : '', largura: `${Math.max(2, ((l.valor ?? 0) / max) * 100)}%` }));
+    caixa.append(el('div', { class: 'linha' }, el('span', { text: l.rotulo }), barra, el('span', { class: 'num', text: l.texto })));
+  }
+  if (!linhas.length) caixa.append(el('div', { class: 'meta', text: 'Sem dados no período.' }));
+  return caixa;
+}
+const mixParaLinhas = (mix) => mix.map((m) => ({ rotulo: m.valor, valor: m.fracao, texto: pct(m.fracao) }));
+
+async function verCampanha(id) {
+  abrirAba('campanhas');
+  const area = $('#campanha-detalhe');
+  area.replaceChildren(el('p', { class: 'carregando', text: 'Calculando o resultado da campanha…' }));
+  let r;
+  try { r = await api(`/api/campanhas/${encodeURIComponent(id)}`); } catch (e) {
+    area.replaceChildren(el('p', { class: 'erro', text: e.message }));
+    return;
+  }
+  const { campanha: c, visao: v, congelada } = r;
+  const cartao = el('section', { class: 'cartao' },
+    el('div', { class: 'linha-titulo sem-margem' },
+      el('h2', { class: 'sem-margem', text: c.nome }),
+      el('span', { class: `status ${c.status}`, text: ROTULO_STATUS[c.status] ?? c.status })),
+    el('p', { class: 'sub', text: `${ROTULO_CANAL[c.canal] ?? c.canal} · ${c.etiqueta} · ${dataHora(v.janela.inicio)} a ${dataHora(v.janela.fim)} (${num(v.janela.horas, 1)} h)${c.objetivo ? ` · ${c.objetivo}` : ''}` }));
+  if (congelada) cartao.append(el('div', { class: 'congelado', text: `Snapshot congelado em ${dataHora(v.congelado_em)}. Estes números não mudam mais, mesmo que os dados brutos expirem.` }));
+  else cartao.append(el('div', { class: 'sub', text: 'Calculado agora a partir dos dados. Ao encerrar, o resultado fica congelado num snapshot.' }));
+  if (!v.janela.cobertura_completa) cartao.append(el('div', { class: 'aviso', text: 'Parte do período já saiu da retenção dos dados brutos (72 h no laboratório). Encerre campanhas no fim para guardar o snapshot.' }));
+  const kpi = (rotulo, valor) => el('div', { class: 'kpi' }, el('div', { class: 'sub', text: rotulo }), el('div', { class: 'valor', text: valor }));
+  cartao.append(el('div', { class: 'kpis' },
+    kpi('Sessões', num(v.sessoes)),
+    kpi('Clientes que abriram o app', num(v.clientes_inicio)),
+    kpi('Compras concluídas', num(v.compras)),
+    kpi('Conversão da jornada', pct(v.conversao)),
+    kpi('Crashes por mil sessões', num(v.crashes_por_mil_sessoes, 1))));
+  const causa = v.causa_provavel;
+  if (v.sessoes == null) {
+    cartao.append(el('div', { class: 'info', text: 'Ainda não há sessões com esta etiqueta no período. Confira se o app já envia a etiqueta da campanha.' }));
+    area.replaceChildren(cartao);
+    return;
+  }
+  cartao.append(causa
+    ? el('div', { class: 'causa' }, el('strong', { text: 'Causa técnica provável' }), el('div', { text: causa.texto }))
+    : el('div', { class: 'causa sem' }, el('strong', { text: 'Sem causa técnica aparente' }), el('div', { text: 'As telas abriram dentro do normal no período.' })));
+  // Funil: clientes por etapa, desistência por 100 e tempo de abertura (95%).
+  const funil = el('div', { class: 'bloco' }, el('div', { class: 'sub', text: `Funil da campanha (o normal é abrir em até ${v.limite_abertura_segundos} s)` }));
+  const maxF = Math.max(...v.funil.map((e) => e.clientes ?? 0), 0) || 1;
+  for (const e of v.funil) {
+    funil.append(el('div', { class: 'linha' }, el('span', { text: e.nome }),
+      el('div', { class: 'barra' }, el('div', { class: e.lenta ? 'pior' : '', largura: `${Math.max(2, ((e.clientes ?? 0) / maxF) * 100)}%` })),
+      el('span', { class: 'num', text: num(e.clientes) })));
+    const partes = [];
+    if (e.desistencia_por_100) partes.push(`${num(e.desistencia_por_100, 1)} de cada 100 desistiram esperando`);
+    if (e.abertura_p95 != null) partes.push(`abre em ${num(e.abertura_p95, 1)} s`);
+    if (partes.length) funil.append(el('div', { class: 'meta', text: partes.join(' · ') }));
+  }
+  cartao.append(funil);
+  cartao.append(el('div', { class: 'mixes' },
+    blocoBarras('Versão do app', mixParaLinhas(v.mix_versao), { pior: causa?.versao_mais_lenta }),
+    blocoBarras('Sistema', mixParaLinhas(v.mix_sistema)),
+    blocoBarras('Dia da semana', mixParaLinhas(v.mix_dia_semana))));
+  area.replaceChildren(cartao);
+  cartao.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+$('#comparar-campanhas').addEventListener('click', async () => {
+  const area = $('#campanha-detalhe');
+  area.replaceChildren(el('p', { class: 'carregando', text: 'Comparando campanhas…' }));
+  let r;
+  try { r = await api('/api/campanhas/comparacao', { method: 'POST', body: JSON.stringify({ ids: selecionadas() }) }); } catch (e) {
+    area.replaceChildren(el('p', { class: 'erro', text: e.message }));
+    return;
+  }
+  const cs = r.campanhas;
+  const cartao = el('section', { class: 'cartao' }, el('h2', { text: 'Comparação de campanhas' }), el('p', { class: 'sub', text: r.nota }));
+  // Tabela lado a lado; melhor e pior destacados quando a diferença é relevante.
+  const tabela = el('table');
+  tabela.append(el('thead', {}, el('tr', {}, el('th', { text: '' }), ...cs.map((c) => el('th', { class: 'num', text: c.nome })))));
+  const corpo = el('tbody');
+  const linha = (rotulo, valores, fmtV, bom) => {
+    const validos = valores.filter((x) => x != null);
+    const melhor = validos.length > 1 ? (bom === 'maior' ? Math.max(...validos) : Math.min(...validos)) : null;
+    const pior = validos.length > 1 ? (bom === 'maior' ? Math.min(...validos) : Math.max(...validos)) : null;
+    const relevante = melhor != null && Math.abs(melhor - pior) > Math.abs(melhor) * 0.15;
+    corpo.append(el('tr', {}, el('td', { text: rotulo }), ...valores.map((x) =>
+      el('td', { class: `num ${relevante && x === pior ? 'pior' : ''} ${relevante && x === melhor ? 'melhor' : ''}`, text: fmtV(x) }))));
+  };
+  linha('Status', cs.map((c) => null), () => '', null);
+  corpo.lastChild.replaceChildren(el('td', { text: 'Status' }), ...cs.map((c) => el('td', { class: 'num', text: `${ROTULO_STATUS[c.status] ?? c.status}${c.congelada ? ' (snapshot)' : ''}` })));
+  linha('Sessões', cs.map((c) => c.sessoes), (x) => num(x), null);
+  linha('Conversão da jornada', cs.map((c) => c.conversao), pct, 'maior');
+  linha('Crashes por mil sessões', cs.map((c) => c.crashes_por_mil_sessoes), (x) => num(x, 1), 'menor');
+  for (const [k, etapa] of cs[0].funil.entries()) {
+    linha(`${etapa.nome}: desistência por 100`, cs.map((c) => c.funil[k]?.desistencia_por_100 ?? null), (x) => num(x, 1), 'menor');
+  }
+  for (const [k, etapa] of cs[0].funil.entries()) {
+    linha(`${etapa.nome}: abre em (95%)`, cs.map((c) => c.funil[k]?.abertura_p95 ?? null), (x) => (x == null ? '—' : `${num(x, 1)} s`), 'menor');
+  }
+  const mixTexto = (mix) => mix.slice(0, 3).map((m) => `${m.valor} ${pct(m.fracao)}`).join(', ') || '—';
+  corpo.append(el('tr', {}, el('td', { text: 'Versões do app' }), ...cs.map((c) => el('td', { class: 'num', text: mixTexto(c.mix_versao) }))));
+  corpo.append(el('tr', {}, el('td', { text: 'Sistema' }), ...cs.map((c) => el('td', { class: 'num', text: mixTexto(c.mix_sistema) }))));
+  corpo.append(el('tr', {}, el('td', { text: 'Dia da semana' }), ...cs.map((c) => el('td', { class: 'num', text: mixTexto(c.mix_dia_semana) }))));
+  tabela.append(corpo);
+  cartao.append(el('div', { class: 'comparativo' }, tabela));
+  cartao.append(el('div', { class: 'mixes' },
+    blocoBarras('Conversão da jornada', cs.map((c) => ({ rotulo: c.nome, valor: c.conversao, texto: pct(c.conversao) })),
+      { pior: cs.filter((c) => c.causa_tecnica)[0]?.nome })));
+  const diag = el('div', { class: 'diagnosticos' });
+  for (const c of cs) diag.append(el('div', { class: c.causa_tecnica ? 'causa' : 'causa sem' }, el('strong', { text: c.nome }), el('div', { text: c.diagnostico })));
+  cartao.append(diag);
+  area.replaceChildren(cartao);
+  cartao.scrollIntoView({ behavior: 'smooth', block: 'start' });
 });

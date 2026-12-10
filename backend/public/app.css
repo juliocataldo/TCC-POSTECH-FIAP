@@ -65,8 +65,8 @@ button.link:hover { color: var(--vermelho); }
 
 .lateral { border-right: 1px solid var(--borda); background: var(--cartao); padding: 14px; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; }
 .novo-chat { width: 100%; padding: 11px; font-weight: 600; background: linear-gradient(90deg, var(--marca), var(--marca-2)); border-radius: 10px; }
-.abas { display: grid; grid-template-columns: repeat(3, 1fr); background: var(--cartao-2); border: 1px solid var(--borda); border-radius: 10px; padding: 3px; }
-.abas button { background: transparent; color: var(--sub); padding: 6px 4px; font-size: 13px; border-radius: 7px; }
+.abas { display: grid; grid-template-columns: repeat(4, 1fr); background: var(--cartao-2); border: 1px solid var(--borda); border-radius: 10px; padding: 3px; }
+.abas button { background: transparent; color: var(--sub); padding: 6px 2px; font-size: 12.5px; border-radius: 7px; }
 .abas button.ativa { background: var(--cartao); color: var(--texto); box-shadow: var(--sombra); font-weight: 600; }
 .aba { display: flex; flex-direction: column; gap: 8px; }
 .aba[hidden] { display: none; }
@@ -190,3 +190,39 @@ td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
 .app.modo-painel { grid-template-columns: 280px minmax(0, 1fr) 0; }
 .app.modo-painel.sem-lateral { grid-template-columns: 0 minmax(0, 1fr) 0; }
 .app.modo-painel .transparencia { display: none; }
+
+/* Campanhas */
+.vista-campanhas { padding-bottom: 24px; }
+.vista-campanhas[hidden] { display: none; }
+.tabela-campanhas td { vertical-align: middle; }
+.tabela-campanhas .acoes-linha { display: flex; gap: 6px; justify-content: flex-end; flex-wrap: wrap; }
+.tabela-campanhas .acoes-linha button { padding: 4px 10px; font-size: 13px; }
+.tabela-campanhas input[type="checkbox"] { width: auto; margin: 0; }
+.status { font-size: 12px; border-radius: 10px; padding: 2px 9px; white-space: nowrap; }
+.status.ativa { background: var(--ok-fundo); color: var(--ok-texto); border: 1px solid var(--ok-borda); }
+.status.planejada { background: var(--cartao-2); color: var(--sub); border: 1px solid var(--borda); }
+.status.terminada { background: var(--aviso-fundo); color: var(--aviso-texto); border: 1px solid var(--aviso-borda); }
+.status.encerrada { background: var(--marca-suave); color: var(--marca-2); border: 1px solid var(--marca-borda); }
+.kpis { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px; margin: 10px 0; }
+.kpi { background: var(--cartao-2); border: 1px solid var(--borda); border-radius: 10px; padding: 10px 12px; }
+.kpi .valor { font-size: 24px; font-weight: 600; }
+.causa { background: var(--alerta-fundo); border: 1px solid var(--alerta-borda); border-left: 5px solid var(--vermelho); border-radius: 8px; padding: 10px 14px; margin: 10px 0; }
+.causa.sem { background: var(--ok-fundo); border-color: var(--ok-borda); border-left-color: var(--verde); }
+.congelado { background: var(--marca-suave); border: 1px solid var(--marca-borda); color: var(--marca-2); border-radius: 8px; padding: 6px 12px; font-size: 13px; margin: 8px 0; }
+.mixes { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px; }
+.bloco .linha { display: grid; grid-template-columns: 150px 1fr 70px; gap: 8px; align-items: center; font-size: 13px; margin: 3px 0; }
+.bloco .barra { height: 12px; background: var(--barra-fundo); border-radius: 4px; overflow: hidden; }
+.bloco .barra div { height: 100%; background: var(--azul); }
+.bloco .barra div.pior { background: var(--vermelho); }
+.bloco .num { text-align: right; font-variant-numeric: tabular-nums; }
+.bloco .meta { font-size: 12px; color: var(--sub); }
+.comparativo { overflow-x: auto; }
+.comparativo table th, .comparativo table td { white-space: nowrap; }
+.comparativo td.pior { color: var(--vermelho); font-weight: 600; }
+.comparativo td.melhor { color: var(--verde); font-weight: 600; }
+.diagnosticos { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 10px; margin-top: 12px; }
+.aviso { background: var(--aviso-fundo); border: 1px solid var(--aviso-borda); color: var(--aviso-texto); border-radius: 6px; padding: 6px 10px; font-size: 13px; margin: 6px 0; }
+/* Período e filtros do painel não se aplicam às campanhas (cada uma tem o próprio período). */
+.app.modo-campanhas .controles { display: none; }
+#form-campanha[hidden] { display: none; }
+.abas { grid-template-columns: repeat(2, 1fr); gap: 2px; }

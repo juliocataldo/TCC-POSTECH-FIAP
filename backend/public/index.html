@@ -57,6 +57,7 @@
           <button type="button" role="tab" data-aba="chats">Chats</button>
           <button type="button" role="tab" data-aba="painel" class="ativa">Painel</button>
           <button type="button" role="tab" data-aba="perguntas">Perguntas</button>
+          <button type="button" role="tab" data-aba="campanhas">Campanhas</button>
         </nav>
         <div id="aba-chats" class="aba" hidden>
           <ul id="lista-chats" class="lista-chats"></ul>
@@ -71,6 +72,10 @@
             <li><button type="button" data-ir="grafico" class="item">Conversão no tempo</button></li>
             <li><button type="button" data-ir="funil" class="item">Funil da jornada</button></li>
           </ul>
+        </div>
+        <div id="aba-campanhas" class="aba" hidden>
+          <p class="sub">Resultado de cada campanha no período dela, snapshot ao encerrar e comparação lado a lado.</p>
+          <ul id="lista-campanhas-lateral" class="lista-chats"></ul>
         </div>
         <div id="aba-perguntas" class="aba" hidden>
           <p class="sub">Perguntas que o catálogo sabe responder. Clique para perguntar.</p>
@@ -113,6 +118,47 @@
           <button type="submit" id="enviar-pergunta">Perguntar</button>
         </form>
         <p class="sub aviso-ia">Não digite dados pessoais. E-mails, CPFs e telefones são removidos antes do envio.</p>
+      </section>
+
+      <!-- Campanhas -->
+      <section id="vista-campanhas" class="vista-campanhas" hidden>
+        <div class="linha-titulo">
+          <div>
+            <h2 class="sem-margem">Campanhas da jornada</h2>
+            <p class="sub">A campanha é contexto de negócio: nome, etiqueta de origem que o app já envia, período e canal. Nada muda no app.</p>
+          </div>
+          <button id="nova-campanha" type="button" hidden>+ Nova campanha</button>
+        </div>
+        <form id="form-campanha" class="cartao form-grade" hidden>
+          <h2 class="largo" id="titulo-form-campanha">Nova campanha</h2>
+          <label>Nome <input name="nome" required minlength="3" maxlength="80" placeholder="Campanha de Verão"></label>
+          <label>Etiqueta de origem (UTM)
+            <input name="etiqueta" required pattern="campanha_[a-z0-9_]{1,40}" maxlength="49" list="etiquetas-vistas" placeholder="campanha_verao">
+            <datalist id="etiquetas-vistas"></datalist>
+          </label>
+          <label>Canal <select name="canal" id="canal-campanha"></select></label>
+          <label>Objetivo (opcional) <input name="objetivo" maxlength="200" placeholder="Vender simulações de crédito"></label>
+          <label>Início <input name="inicio" type="datetime-local" required></label>
+          <label>Fim <input name="fim" type="datetime-local" required></label>
+          <p class="sub largo">A etiqueta precisa ser a mesma que o app envia em <code>campanha</code>. Só campanhas no formato <code>campanha_&lt;nome&gt;</code> viram dimensão no Mimir; ao encerrar, o resultado fica guardado num snapshot.</p>
+          <div class="largo acoes">
+            <button type="submit">Salvar</button>
+            <button type="button" id="cancelar-campanha" class="secundario">Cancelar</button>
+            <span id="erro-campanha" class="erro"></span>
+          </div>
+        </form>
+        <div class="cartao">
+          <table class="tabela-campanhas">
+            <thead><tr><th></th><th>Campanha</th><th>Canal</th><th>Período</th><th>Status</th><th></th></tr></thead>
+            <tbody id="tabela-campanhas"></tbody>
+          </table>
+          <div class="acoes">
+            <button id="comparar-campanhas" type="button" class="secundario" disabled>Comparar selecionadas</button>
+            <span class="sub">Marque 2 a 6 campanhas para comparar.</span>
+          </div>
+          <p id="erro-campanhas" class="erro" hidden></p>
+        </div>
+        <div id="campanha-detalhe"></div>
       </section>
 
       <!-- Painel -->
