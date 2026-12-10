@@ -9,12 +9,19 @@
 </head>
 <body>
   <header class="topo">
-    <div>
-      <strong>Jornadas do app</strong>
-      <span class="sub">Observabilidade de negócio · XPTO</span>
+    <div class="marca">
+      <span class="logo" aria-hidden="true">J</span>
+      <div>
+        <strong>Jornadas do app</strong>
+        <span class="sub">Observabilidade de negócio · XPTO</span>
+      </div>
       <span class="selo">dados sintéticos</span>
     </div>
-    <div id="sessao" hidden>
+    <div id="sessao" class="acoes-topo" hidden>
+      <button id="alternar-lateral" class="icone" type="button" title="Mostrar ou esconder a barra lateral" aria-label="Barra lateral">☰</button>
+      <button id="alternar-transparencia" class="icone" type="button" title="Mostrar ou esconder a transparência técnica" aria-label="Transparência técnica">⟨/⟩</button>
+      <button id="alternar-tema" class="icone" type="button" title="Tema claro ou escuro" aria-label="Alternar tema">◐</button>
+      <span id="assistente-estado" class="ia-estado"></span>
       <span id="perfil-atual" class="perfil"></span>
       <button id="sair" class="link">Sair</button>
     </div>
@@ -42,8 +49,36 @@
       </form>
     </section>
 
-    <!-- Painel -->
-    <section id="tela-painel" hidden>
+    <!-- Aplicação: barra lateral, centro e transparência técnica -->
+    <div id="tela-app" class="app" hidden>
+      <aside id="lateral" class="lateral">
+        <button id="novo-chat" type="button" class="novo-chat">+ Novo chat</button>
+        <nav class="abas" role="tablist">
+          <button type="button" role="tab" data-aba="chats" class="ativa">Chats</button>
+          <button type="button" role="tab" data-aba="painel">Painel</button>
+          <button type="button" role="tab" data-aba="perguntas">Perguntas</button>
+        </nav>
+        <div id="aba-chats" class="aba">
+          <ul id="lista-chats" class="lista-chats"></ul>
+          <p id="sem-chats" class="sub" hidden>Suas conversas aparecem aqui. Só você vê as suas.</p>
+          <button id="apagar-chats" type="button" class="link-discreto">Apagar todo o histórico</button>
+        </div>
+        <div id="aba-painel" class="aba" hidden>
+          <p class="sub">Indicadores, alertas e funil da jornada, atualizados a cada 30 s.</p>
+          <ul class="lista-chats">
+            <li><button type="button" data-ir="alertas" class="item">Alertas da jornada</button></li>
+            <li><button type="button" data-ir="cartoes" class="item">Os números que você acompanha</button></li>
+            <li><button type="button" data-ir="grafico" class="item">Conversão no tempo</button></li>
+            <li><button type="button" data-ir="funil" class="item">Funil da jornada</button></li>
+          </ul>
+        </div>
+        <div id="aba-perguntas" class="aba" hidden>
+          <p class="sub">Perguntas que o catálogo sabe responder. Clique para perguntar.</p>
+          <ul id="lista-perguntas" class="lista-chats"></ul>
+        </div>
+      </aside>
+
+      <div class="centro">
       <div class="titulo-jornada">
         <div>
           <h1 id="nome-jornada"></h1>
@@ -63,23 +98,28 @@
         </div>
       </div>
 
-      <div id="campanha-no-ar" class="info" hidden></div>
-      <div id="alertas"></div>
-
-      <section id="assistente" class="cartao assistente">
-        <div class="linha-titulo sem-margem">
-          <h2>Pergunte sobre a jornada</h2>
-          <span id="assistente-estado" class="sub"></span>
+      <!-- Chat: tela principal -->
+      <section id="vista-chat" class="vista-chat">
+        <div id="conversa" class="conversa">
+          <div id="boas-vindas" class="boas-vindas">
+            <h2>Pergunte sobre a jornada</h2>
+            <p class="sub">Escreva em português. O assistente consulta só os indicadores do catálogo, sempre agregados, e responde com o número e o gráfico de onde ele saiu.</p>
+            <div id="assistente-iniciais" class="chips"></div>
+          </div>
         </div>
-        <p class="sub">Escreva em português. O assistente consulta só os indicadores do catálogo, sempre agregados, e responde com o número e o gráfico de onde ele saiu.</p>
-        <div id="assistente-iniciais" class="chips"></div>
+        <p id="assistente-erro" class="erro" hidden></p>
         <form id="form-pergunta" class="pergunta">
           <input id="pergunta" name="pergunta" maxlength="300" minlength="3" required autocomplete="off" placeholder="Ex.: por que a campanha de verão está convertendo pouco?">
           <button type="submit" id="enviar-pergunta">Perguntar</button>
         </form>
-        <p id="assistente-erro" class="erro" hidden></p>
-        <div id="conversa"></div>
+        <p class="sub aviso-ia">Não digite dados pessoais. E-mails, CPFs e telefones são removidos antes do envio.</p>
       </section>
+
+      <!-- Painel -->
+      <section id="tela-painel" hidden>
+      <div id="campanha-no-ar" class="info" hidden></div>
+      <div id="alertas"></div>
+
 
       <div class="linha-titulo">
         <h2>Os números que você acompanha</h2>
@@ -142,7 +182,32 @@
       </details>
 
       <p class="rodape sub" id="atualizado"></p>
-    </section>
+      </section>
+      </div>
+
+      <aside id="transparencia" class="transparencia">
+        <div class="linha-titulo sem-margem">
+          <h2>Transparência técnica</h2>
+          <button id="fechar-transparencia" type="button" class="icone" aria-label="Fechar">×</button>
+        </div>
+        <p id="transp-vazio" class="sub">Escolha uma resposta do chat para ver como ela foi calculada.</p>
+        <div id="transp-conteudo" hidden>
+          <details open>
+            <summary>Indicadores do catálogo</summary>
+            <ul id="transp-indicadores" class="transp-lista"></ul>
+          </details>
+          <details>
+            <summary>Consultas geradas pelo backend</summary>
+            <p class="sub">Montadas a partir dos templates do catálogo. O modelo de IA só escolhe indicador e filtros; ele não escreve consulta.</p>
+            <div id="transp-consultas"></div>
+          </details>
+          <details open>
+            <summary>Metadados</summary>
+            <dl id="transp-meta" class="transp-meta"></dl>
+          </details>
+        </div>
+      </aside>
+    </div>
   </main>
 </body>
 </html>

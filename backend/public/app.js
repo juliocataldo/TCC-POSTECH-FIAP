@@ -21,7 +21,7 @@ const svg = (tag, attrs = {}) => {
   return e;
 };
 
-const estado = { perfil: null, jornada: null, detalhe: null, escolhidos: [], filtros: {}, timer: null };
+const estado = { perfil: null, jornada: null, detalhe: null, escolhidos: [], filtros: {}, timer: null, conversa: null };
 
 async function api(caminho, opcoes = {}) {
   const resp = await fetch(caminho, {
@@ -52,8 +52,13 @@ const consultaFiltros = () => {
 // ---------- Sessão ----------
 function mostrarLogin() {
   clearInterval(estado.timer);
-  $('#tela-painel').hidden = true;
+  $('#tela-app').hidden = true;
   $('#sessao').hidden = true;
+  // Ao sair, nada da conversa anterior fica na tela para o próximo perfil.
+  estado.conversa = null;
+  $('#boas-vindas').hidden = false;
+  $('#conversa').replaceChildren($('#boas-vindas'));
+  $('#lista-chats').replaceChildren();
   $('#tela-login').hidden = false;
 }
 
@@ -87,10 +92,11 @@ async function iniciar() {
   const jornadas = await api('/api/jornadas');
   estado.jornada = jornadas[0].id;
   await carregarDetalhe();
-  $('#tela-painel').hidden = false;
+  $('#tela-app').hidden = false;
   $('#area-tecnica').hidden = estado.perfil !== 'tecnico';
   if (estado.perfil === 'tecnico') carregarMetricasDisponiveis();
   carregarAssistente();
+  carregarChats();
   await atualizar();
   clearInterval(estado.timer);
   estado.timer = setInterval(atualizar, 30_000);
@@ -218,7 +224,7 @@ async function atualizarGrafico() {
   const yD = (v) => H - m.b - (v / maxDir) * (H - m.t - m.b);
   for (let k = 0; k <= 4; k++) {
     const yy = yE(k / 4);
-    area.append(svg('line', { x1: m.l, x2: W - m.r, y1: yy, y2: yy, stroke: '#e2e5ea' }));
+    area.append(svg('line', { x1: m.l, x2: W - m.r, y1: yy, y2: yy, stroke: '#8894a0', 'stroke-opacity': 0.3 }));
     const te = svg('text', { x: m.l - 8, y: yy + 4, 'text-anchor': 'end' }); te.textContent = `${k * 25}%`; area.append(te);
     const td = svg('text', { x: W - m.r + 8, y: yy + 4 }); td.textContent = `${Math.round((maxDir * k) / 4)} s`; area.append(td);
   }
@@ -340,16 +346,52 @@ async function listarCadastrados() {
 
 iniciar();
 
+// ---------- Layout: abas, tema, painéis recolhíveis ----------
+// Preferências de interface (sem dado sensível) ficam no localStorage do navegador.
+function aplicarTema(tema) {
+  document.documentElement.dataset.tema = tema;
+  localStorage.setItem('tema', tema);
+}
+aplicarTema(localStorage.getItem('tema') ?? (matchMedia('(prefers-color-scheme: dark)').matches ? 'escuro' : 'claro'));
+$('#alternar-tema').addEventListener('click', () => aplicarTema(document.documentElement.dataset.tema === 'escuro' ? 'claro' : 'escuro'));
+$('#alternar-lateral').addEventListener('click', () => $('#tela-app').classList.toggle('sem-lateral'));
+$('#alternar-transparencia').addEventListener('click', () => $('#tela-app').classList.toggle('sem-transp'));
+$('#fechar-transparencia').addEventListener('click', () => $('#tela-app').classList.add('sem-transp'));
+
+function abrirAba(aba) {
+  for (const b of document.querySelectorAll('.abas button')) b.classList.toggle('ativa', b.dataset.aba === aba);
+  for (const nome of ['chats', 'painel', 'perguntas']) $(`#aba-${nome}`).hidden = nome !== aba;
+  const painel = aba === 'painel';
+  $('#tela-painel').hidden = !painel;
+  $('#vista-chat').hidden = painel;
+  $('#tela-app').classList.toggle('modo-painel', painel);
+}
+for (const b of document.querySelectorAll('.abas button')) b.addEventListener('click', () => abrirAba(b.dataset.aba));
+for (const b of document.querySelectorAll('[data-ir]')) {
+  b.addEventListener('click', () => $(`#${b.dataset.ir}`).scrollIntoView({ behavior: 'smooth', block: 'center' }));
+}
+
 // ---------- Assistente ----------
 async function carregarAssistente() {
   const e = await api(`/api/assistente?jornada=${encodeURIComponent(estado.jornada)}`).catch(() => null);
   const ligado = !!e?.ligado;
-  $('#assistente-estado').textContent = ligado ? `IA: ${e.provedor} · ${e.modelo}` : 'Assistente desligado (configure LLM_PROVEDOR no .env)';
+  $('#assistente-estado').textContent = ligado ? `IA: ${e.provedor} · ${e.modelo}` : 'IA desligada';
+  $('#assistente-estado').title = ligado ? 'Provedor e modelo de IA configurados no .env' : 'Configure LLM_PROVEDOR no .env';
   $('#pergunta').disabled = !ligado;
   $('#enviar-pergunta').disabled = !ligado;
   const iniciais = $('#assistente-iniciais');
   iniciais.replaceChildren();
   if (ligado) for (const q of e.perguntas_iniciais ?? []) iniciais.append(chipPergunta(q));
+  // Aba Perguntas: as sugeridas e a pergunta de negócio de cada indicador do catálogo.
+  const lista = $('#lista-perguntas');
+  lista.replaceChildren();
+  const itens = [...(e?.perguntas_iniciais ?? []).map((p) => ({ pergunta: p, indicador: 'Sugerida' })), ...(e?.perguntas_catalogo ?? [])];
+  for (const it of itens) {
+    const b = el('button', { type: 'button', class: 'item' }, el('span', { text: it.pergunta }), el('span', { class: 'sub', text: it.indicador }));
+    b.disabled = !ligado;
+    b.addEventListener('click', () => { abrirAba('chats'); $('#pergunta').value = it.pergunta; perguntar(); });
+    lista.append(el('li', {}, b));
+  }
 }
 
 function chipPergunta(texto) {
@@ -360,32 +402,61 @@ function chipPergunta(texto) {
 
 $('#form-pergunta').addEventListener('submit', (ev) => { ev.preventDefault(); perguntar(); });
 
+const hora = (iso) => new Date(iso).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+const dataCurta = (iso) => {
+  const d = new Date(iso);
+  return d.toDateString() === new Date().toDateString() ? hora(iso) : d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' });
+};
+
+function rolarParaFim() {
+  const c = $('#conversa');
+  c.scrollTop = c.scrollHeight;
+}
+
+function balaoPergunta(texto, em) {
+  return el('div', { class: 'msg-usuario' }, el('div', { class: 'balao' }, el('div', { text: texto }), el('div', { class: 'hora', text: hora(em) })));
+}
+
 async function perguntar() {
   const texto = $('#pergunta').value.trim();
   if (texto.length < 3) return;
   const erro = $('#assistente-erro');
   erro.hidden = true;
   $('#enviar-pergunta').disabled = true;
-  const espera = el('p', { class: 'carregando', text: 'Consultando o catálogo…' });
-  $('#conversa').prepend(espera);
+  $('#boas-vindas').hidden = true;
+  const conversa = $('#conversa');
+  const eco = balaoPergunta(texto, new Date().toISOString());
+  const espera = el('div', { class: 'resposta carregando', text: 'Consultando o catálogo…' });
+  conversa.append(eco, espera);
+  rolarParaFim();
+  $('#pergunta').value = '';
   try {
     const r = await api('/api/assistente/perguntas', {
       method: 'POST',
-      body: JSON.stringify({ jornada: estado.jornada, pergunta: texto, periodo: $('#periodo').value }),
+      body: JSON.stringify({ jornada: estado.jornada, pergunta: texto, periodo: $('#periodo').value, ...(estado.conversa ? { conversa: estado.conversa } : {}) }),
     });
-    espera.replaceWith(cartaoResposta(texto, r));
-    $('#pergunta').value = '';
+    estado.conversa = r.conversa;
+    // O eco mostra a pergunta como foi guardada (com dados pessoais mascarados).
+    eco.replaceWith(balaoPergunta(r.pergunta, r.gerada_em));
+    const cartao = cartaoResposta(r);
+    espera.replaceWith(cartao);
+    selecionarResposta(cartao, r);
+    rolarParaFim();
+    carregarChats();
   } catch (e) {
     espera.remove();
+    eco.remove();
+    $('#pergunta').value = texto;
     erro.textContent = e.message;
     erro.hidden = false;
+    if (!conversa.querySelector('.resposta')) $('#boas-vindas').hidden = false;
   } finally {
     $('#enviar-pergunta').disabled = false;
   }
 }
 
-function cartaoResposta(pergunta, r) {
-  const c = el('div', { class: 'resposta' }, el('p', { class: 'eco', text: pergunta }));
+function cartaoResposta(r) {
+  const c = el('div', { class: 'resposta', tabindex: '0', title: 'Clique para ver a transparência técnica desta resposta' });
   const corpo = el('div', { class: 'corpo' });
   const lado = el('div');
   if (r.destaque) {
@@ -409,17 +480,20 @@ function cartaoResposta(pergunta, r) {
   corpo.append(principal);
   c.append(corpo);
   const fontes = r.fontes?.length ? `Consultou: ${r.fontes.join(', ')}` : 'Não consultou dados';
-  c.append(el('div', { class: 'meta', text: `${fontes} · ${r.modelo}${r.em_cache ? ' · resposta em cache' : ''} · gerada por IA a partir do catálogo` }));
+  c.append(el('div', { class: 'meta', text: `${fontes} · ${hora(r.gerada_em)}${r.em_cache ? ' · resposta em cache' : ''} · gerada por IA a partir do catálogo` }));
   const avaliar = el('div', { class: 'avaliar' }, el('span', { text: 'A resposta ajudou?' }));
   for (const [rotulo, util] of [['Sim', true], ['Não', false]]) {
     const b = el('button', { type: 'button', class: 'secundario', text: rotulo });
-    b.addEventListener('click', async () => {
+    b.addEventListener('click', async (ev) => {
+      ev.stopPropagation();
       await api(`/api/assistente/respostas/${encodeURIComponent(r.id)}/avaliacao`, { method: 'POST', body: JSON.stringify({ util }) }).catch(() => null);
       avaliar.replaceChildren(el('span', { text: 'Obrigado. A avaliação ajuda a revisar o catálogo.' }));
     });
     avaliar.append(b);
   }
   c.append(avaliar);
+  c.addEventListener('click', (ev) => { if (!ev.target.closest('button')) selecionarResposta(c, r); });
+  c.addEventListener('keydown', (ev) => { if (ev.key === 'Enter' && ev.target === c) selecionarResposta(c, r); });
   return c;
 }
 
@@ -449,3 +523,112 @@ function blocoFunil(etapas) {
   }
   return caixa;
 }
+
+// ---------- Transparência técnica ----------
+function selecionarResposta(cartao, r) {
+  for (const c of document.querySelectorAll('#conversa .resposta.selecionada')) c.classList.remove('selecionada');
+  cartao.classList.add('selecionada');
+  mostrarTransparencia(r);
+}
+
+const ms = (v) => (v >= 1000 ? `${(v / 1000).toLocaleString('pt-BR', { maximumFractionDigits: 2 })} s` : `${v} ms`);
+
+function mostrarTransparencia(r) {
+  const t = r.transparencia;
+  $('#transp-vazio').hidden = !!t;
+  $('#transp-conteudo').hidden = !t;
+  if (!t) return;
+  const inds = $('#transp-indicadores');
+  inds.replaceChildren();
+  for (const i of t.indicadores) inds.append(el('li', {}, el('span', { text: i.nome }), el('code', { text: i.id })));
+  if (!t.indicadores.length) inds.append(el('li', { class: 'sub', text: 'Nenhum indicador consultado.' }));
+
+  const consultas = $('#transp-consultas');
+  consultas.replaceChildren();
+  for (const ch of t.chamadas) {
+    const args = Object.entries(ch.args).map(([k, v]) => `${k}=${typeof v === 'object' ? JSON.stringify(v) : v}`).join(', ');
+    const bloco = el('div', { class: 'transp-chamada' },
+      el('div', { class: 'titulo' }, el('strong', { text: ch.descricao }), el('span', { class: 'sub', text: ` · ${ms(ch.ms)}${ch.erro ? ' · recusada' : ''}` })),
+      el('div', { class: 'sub', text: `ferramenta ${ch.ferramenta}${args ? ` (${args})` : ''}` }));
+    for (const q of ch.consultas) {
+      bloco.append(el('div', { class: 'sub', text: `${q.fonte} · ${q.linguagem} ${q.tipo} · ${q.series} série(s) · ${ms(q.ms)}` }), el('pre', { text: q.consulta }));
+    }
+    if (!ch.consultas.length) bloco.append(el('div', { class: 'sub', text: 'Leu só o catálogo, sem consulta a dados.' }));
+    consultas.append(bloco);
+  }
+  if (!t.chamadas.length) consultas.append(el('p', { class: 'sub', text: 'Nenhuma ferramenta chamada.' }));
+
+  const meta = $('#transp-meta');
+  meta.replaceChildren();
+  const linhas = [
+    ['Processamento', `${t.provedor} · ${t.modelo}`],
+    ['Tempo de execução', ms(t.tempo_ms)],
+    ['Rodadas do modelo', String(t.rodadas)],
+    ['Consultas', String(t.chamadas.reduce((n, c) => n + c.consultas.length, 0))],
+    ['Séries retornadas', String(t.series_retornadas)],
+    ['Tipo de gráfico', t.tipo_grafico],
+    ['Fonte de dados', t.fontes.join(', ') || '—'],
+    ['Tokens (entrada / saída)', `${t.tokens.entrada} / ${t.tokens.saida}`],
+    ['Resposta em cache', r.em_cache ? 'sim' : 'não'],
+  ];
+  for (const [k, v] of linhas) meta.append(el('dt', { text: k }), el('dd', { text: v }));
+}
+
+// ---------- Histórico de conversas ----------
+async function carregarChats() {
+  const lista = $('#lista-chats');
+  const conversas = await api('/api/assistente/conversas').catch(() => []);
+  lista.replaceChildren();
+  $('#sem-chats').hidden = conversas.length > 0;
+  $('#apagar-chats').hidden = conversas.length === 0;
+  for (const c of conversas) {
+    const abrir = el('button', { type: 'button', class: 'item' },
+      el('span', { class: 'titulo-chat', text: c.titulo }),
+      el('span', { class: 'sub', text: `${dataCurta(c.atualizada_em)} · ${c.mensagens} ${c.mensagens === 1 ? 'pergunta' : 'perguntas'}` }));
+    abrir.addEventListener('click', () => abrirConversa(c.id));
+    const apagar = el('button', { type: 'button', class: 'apagar', title: 'Apagar conversa', 'aria-label': 'Apagar conversa', text: '×' });
+    apagar.addEventListener('click', async () => {
+      if (!confirm('Apagar esta conversa? Não dá para desfazer.')) return;
+      await api(`/api/assistente/conversas/${encodeURIComponent(c.id)}`, { method: 'DELETE' }).catch(() => null);
+      if (estado.conversa === c.id) novoChat();
+      carregarChats();
+    });
+    lista.append(el('li', { class: c.id === estado.conversa ? 'ativa' : '' }, abrir, apagar));
+  }
+}
+
+async function abrirConversa(id) {
+  const c = await api(`/api/assistente/conversas/${encodeURIComponent(id)}`).catch(() => null);
+  if (!c) return carregarChats();
+  abrirAba('chats');
+  estado.conversa = c.id;
+  const conversa = $('#conversa');
+  conversa.replaceChildren($('#boas-vindas'));
+  $('#boas-vindas').hidden = true;
+  let ultimo = null;
+  for (const m of c.mensagens) {
+    ultimo = [cartaoResposta(m.resposta), m.resposta];
+    conversa.append(balaoPergunta(m.pergunta, m.em), ultimo[0]);
+  }
+  if (ultimo) selecionarResposta(...ultimo);
+  rolarParaFim();
+  carregarChats();
+}
+
+function novoChat() {
+  estado.conversa = null;
+  $('#conversa').replaceChildren($('#boas-vindas'));
+  $('#boas-vindas').hidden = false;
+  $('#assistente-erro').hidden = true;
+  mostrarTransparencia({});
+  abrirAba('chats');
+  carregarChats();
+  $('#pergunta').focus();
+}
+$('#novo-chat').addEventListener('click', novoChat);
+
+$('#apagar-chats').addEventListener('click', async () => {
+  if (!confirm('Apagar todo o seu histórico de conversas? Não dá para desfazer.')) return;
+  await api('/api/assistente/conversas', { method: 'DELETE' }).catch(() => null);
+  novoChat();
+});
