@@ -144,3 +144,60 @@ jornadas:
       logs:
         crashes: sum(count_over_time({service_name="app-mobile"} |= "Crash" [{{periodo}}]))
         consultas_lentas: sum(count_over_time({service_name="api-ofertas"} |= "Consulta lenta" [{{periodo}}]))
+
+# Torre de Controle (Proposta v2.1): visão geral das jornadas, diagnóstico "técnico, dado ou
+# negócio?", impacto em vendas, saúde do rastreamento e dos canais. As consultas são montadas
+# pelo backend a partir destes ids (lista fechada) e das métricas app_*; o cliente só escolhe
+# período e filtros, como no resto do painel.
+torre:
+  jornada_campanha: campanha-app-varejo
+  # Premissas FICTÍCIAS do laboratório. Troque pelos valores reais antes de usar em decisão.
+  premissas:
+    observacao: Ticket médio e custo de mídia são fictícios. O impacto é sempre uma estimativa.
+    ticket_medio_brl: 80
+    custo_midia_por_sessao_brl: 0.9
+  # Uma tela é "lenta" acima de fator_lento x limite de abertura da jornada.
+  fator_lento: 2
+  # Janela usada como "normal" (o que acontece quando as telas abrem no tempo).
+  janela_normal: 6h
+  jornadas:
+    - { id: campanha-app-varejo, nome: Compra pela campanha, inicio: 1_abertura_app, fim: 5_compra }
+    - { id: login, nome: Login, inicio: login_1_tentativa, fim: login_2_entrou }
+    - { id: cadastro-cliente, nome: Cadastro de novo cliente, inicio: cadastro_1_inicio, fim: cadastro_2_concluido }
+    - { id: pagamento, nome: Pagamento, inicio: pagamento_1_inicio, fim: pagamento_2_aprovado }
+  telas:
+    login_1_tentativa: Entrada com senha
+    login_2_entrou: Início logado
+    cadastro_1_inicio: Formulário de cadastro
+    cadastro_2_concluido: Cadastro concluído
+    pagamento_1_inicio: Escolha do pagamento
+    pagamento_2_aprovado: Pagamento aprovado
+  rastreamento:
+    limite_atencao: 0.8
+    eventos:
+      origem_clique: Origem do clique
+      instalacao: Instalação
+      desinstalacao: Desinstalação
+      compra: Compra
+    # Relatório que fica errado quando cada evento falta.
+    relatorio:
+      origem_clique: atribuição de vendas
+      instalacao: aquisição
+      desinstalacao: retenção
+      compra: vendas
+  canais:
+    limite_atencao: 0.95
+    nomes:
+      email: E-mail, inclusive boleto
+      push: Notificação no celular
+      sms: SMS
+  # Termos-chave com explicação ao passar o mouse (F6).
+  glossario:
+    conversao: De cada 100 clientes que começam a jornada, quantos chegam ao fim dela.
+    desistencia: Clientes que saíram enquanto a tela ainda carregava, sem chegar a vê-la.
+    tempo_abrir: Tempo até a tela ficar pronta para uso, para 95% dos clientes. Os 5% mais lentos ficam de fora.
+    sessoes_sem_travamento: Sessões em que o app não fechou sozinho.
+    receita_risco: Estimativa de receita perdida com as desistências a mais, pelas premissas do cálculo.
+    rastreamento: Se os eventos da campanha (clique, instalação, desinstalação, compra) estão chegando no volume esperado.
+    confianca: Alta quando a piora começa junto com a mudança técnica e se concentra num sistema ou versão; média quando os sinais não se alinham.
+    normal: O que acontece quando as telas abrem no tempo, medido nas últimas 6 horas.

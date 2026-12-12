@@ -10,6 +10,7 @@ import { z } from 'zod';
 import { Catalogo, PERIODOS } from '../catalogo';
 import { arred, Consultas, formatar } from '../consultas';
 import { Campanhas } from '../campanhas';
+import { Torre } from '../torre';
 
 const PERIODO = z
   .enum(Object.keys(PERIODOS) as [string, ...string[]])
@@ -39,7 +40,7 @@ async function protegido(fn: () => Promise<Resultado>): Promise<Resultado> {
   }
 }
 
-export function criarServidorMcp(catalogo: Catalogo, consultas: Consultas, campanhas: Campanhas): McpServer {
+export function criarServidorMcp(catalogo: Catalogo, consultas: Consultas, campanhas: Campanhas, torre: Torre): McpServer {
   const servidor = new McpServer({ name: 'catalogo-jornadas', version: '1.0.0' }, { capabilities: { tools: {} } });
 
   servidor.registerTool(
@@ -259,6 +260,52 @@ export function criarServidorMcp(catalogo: Catalogo, consultas: Consultas, campa
                   linhas: r.campanhas.map((c) => linha(c.nome, c.funil.find((e) => e.id === critica.id)?.abertura_p95 ?? null, 'segundos')) }]
               : []),
           ],
+        });
+      }),
+  );
+
+  // ---------- Torre de Controle: veredito, impacto, rastreamento e canais (somente leitura) ----------
+  servidor.registerTool(
+    'diagnosticar_jornada',
+    {
+      description:
+        'Responde "a queda foi técnica, de dado ou de negócio, e quanto custou?" para a jornada da campanha: veredito com confiança e evidências, ' +
+        'funil com o normal de cada etapa e impacto estimado (desistências a mais, compras e receita perdidas, mídia sem retorno) com as premissas.',
+      inputSchema: { periodo: PERIODO, filtros: FILTROS },
+      annotations: SO_LEITURA,
+    },
+    async ({ periodo, filtros }) =>
+      protegido(async () => {
+        const j = torre.jornada();
+        const p = catalogo.periodo(periodo);
+        const f = await catalogo.lerFiltros(j, filtros ?? {});
+        const a = await torre.analisar(f, p.segundos);
+        return ok({
+          tipo: 'diagnostico', periodo, filtros: f, veredito: a.veredito, impacto: a.impacto, conversao: a.conversao, conversao_normal: a.conversao_normal,
+          etapas: a.etapas.map((e) => ({ nome: e.nome, clientes: e.clientes, desistiram_esperando: e.desistiram, desistencia_por_100: e.desistencia_por_100,
+            avancaram: e.avancaram, avancaram_normal: e.avancaram_normal, abertura_p95_segundos: e.abertura_p95, abertura_p95_normal: e.abertura_p95_normal })),
+        });
+      }),
+  );
+
+  servidor.registerTool(
+    'saude_rastreamento_e_canais',
+    {
+      description:
+        'Mostra se os eventos das campanhas (origem do clique, instalação, desinstalação, compra) estão chegando no volume esperado e se e-mail, push e SMS estão sendo entregues. ' +
+        'Use antes de confiar num relatório de campanha.',
+      inputSchema: { periodo: PERIODO },
+      annotations: SO_LEITURA,
+    },
+    async ({ periodo }) =>
+      protegido(async () => {
+        const p = catalogo.periodo(periodo);
+        const nomes = campanhas.nomes();
+        const [r, c, avisos] = await Promise.all([torre.rastreamento(p.segundos), torre.canais(p.segundos), torre.avisosDados(null, p.segundos)]);
+        return ok({
+          tipo: 'rastreamento', periodo, limite_rastreamento: r.limite_atencao, eventos: r.por_evento,
+          avisos: avisos.map((x) => ({ campanha: nomes[x.campanha] ?? x.campanha, evento: x.evento_nome, fracao_recebida: x.fracao, texto: x.texto })),
+          canais: c.canais, limite_canais: c.limite_atencao,
         });
       }),
   );

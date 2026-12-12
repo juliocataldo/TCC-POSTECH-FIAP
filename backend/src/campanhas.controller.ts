@@ -1,7 +1,7 @@
 // Rotas de campanhas. Leitura para os dois perfis; cadastro, edição, encerramento e exclusão só para
 // o perfil de negócio (RBAC no servidor, guard global). Datas em ISO 8601; validação de tamanho e formato.
 import { Body, Controller, Delete, Get, HttpCode, Param, ParseUUIDPipe, Post, Put, Query, Req } from '@nestjs/common';
-import { ArrayMaxSize, ArrayMinSize, IsArray, IsIn, IsISO8601, IsOptional, IsString, Length, Matches } from 'class-validator';
+import { ArrayMaxSize, ArrayMinSize, IsArray, IsIn, IsISO8601, IsNumber, IsOptional, IsString, Length, Matches, Max, Min } from 'class-validator';
 import { Papeis, ReqAutenticada } from './auth';
 import { Campanhas, CANAIS, Canal, ETIQUETA } from './campanhas';
 
@@ -32,6 +32,12 @@ class CampanhaDto {
   @IsString()
   @Length(0, 200, { message: 'O objetivo tem no máximo 200 caracteres.' })
   objetivo?: string;
+
+  @IsOptional()
+  @IsNumber({ maxDecimalPlaces: 4 }, { message: 'Meta inválida.' })
+  @Min(0.001, { message: 'A meta precisa ser maior que zero.' })
+  @Max(1, { message: 'A meta é uma fração de 0 a 1.' })
+  meta_conversao?: number;
 }
 
 class ListaQuery {

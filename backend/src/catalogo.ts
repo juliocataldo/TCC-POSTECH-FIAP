@@ -47,6 +47,18 @@ export interface Jornada {
   assistente?: { perguntas_iniciais: string[]; relacionados_funil?: string[] };
 }
 
+export interface ConfigTorre {
+  jornada_campanha: string;
+  premissas: { observacao: string; ticket_medio_brl: number; custo_midia_por_sessao_brl: number };
+  fator_lento: number;
+  janela_normal: string;
+  jornadas: { id: string; nome: string; inicio: string; fim: string }[];
+  telas: Record<string, string>;
+  rastreamento: { limite_atencao: number; eventos: Record<string, string>; relatorio: Record<string, string> };
+  canais: { limite_atencao: number; nomes: Record<string, string> };
+  glossario: Record<string, string>;
+}
+
 // Lista fechada de períodos: o cliente nunca envia uma duração livre.
 export const PERIODOS: Record<string, { segundos: number; passo: number; janela: string }> = {
   '15m': { segundos: 900, passo: 30, janela: '2m' },
@@ -68,6 +80,7 @@ const SLUG = /^[a-z][a-z0-9_]{2,39}$/;
 @Injectable()
 export class Catalogo implements OnModuleInit {
   private jornadas: Jornada[] = [];
+  private configTorre!: ConfigTorre;
   private cadastrados: Record<string, Indicador[]> = {};
   private cacheValores = new Map<string, { em: number; valores: string[] }>();
   private readonly arquivoCadastrados = join(config.dadosDir, 'indicadores-cadastrados.json');
@@ -78,8 +91,19 @@ export class Catalogo implements OnModuleInit {
     const doc = parse(readFileSync(config.catalogoArquivo, 'utf8'));
     if (doc?.versao !== 2 || !Array.isArray(doc.jornadas)) throw new Error('Catálogo inválido: esperado versao 2.');
     this.jornadas = doc.jornadas;
+    this.configTorre = doc.torre;
+    // Os ids entram em consultas: só aceita o formato de etapa/jornada (sem aspas nem chaves).
+    const id = /^[a-z0-9_-]{1,40}$/;
+    const t = this.configTorre;
+    if (!t?.jornadas || !t.rastreamento || !t.canais) throw new Error('Catálogo inválido: falta a seção torre.');
+    const ids = [...t.jornadas.flatMap((x) => [x.id, x.inicio, x.fim]), ...Object.keys(t.rastreamento.eventos), ...Object.keys(t.canais.nomes)];
+    if (ids.some((x) => !id.test(x)) || !/^\d+[mh]$/.test(t.janela_normal)) throw new Error('Catálogo inválido: seção torre.');
     mkdirSync(config.dadosDir, { recursive: true });
     if (existsSync(this.arquivoCadastrados)) this.cadastrados = JSON.parse(readFileSync(this.arquivoCadastrados, 'utf8'));
+  }
+
+  torre(): ConfigTorre {
+    return this.configTorre;
   }
 
   listar(): Jornada[] {

@@ -10,6 +10,7 @@ import { Catalogo } from './catalogo';
 import { config, Perfil } from './config';
 import { arred } from './consultas';
 import { Fontes } from './fontes';
+import { Analise, Torre } from './torre';
 
 // Mesmo formato que o Collector aceita para o label (ver otel-collector/config.yaml).
 export const ETIQUETA = /^campanha_[a-z0-9_]{1,40}$/;
@@ -30,6 +31,8 @@ export interface DadosCampanha {
   inicio: string;
   fim: string;
   objetivo?: string;
+  // Meta de conversão da jornada (0 a 1), definida pelo negócio. Abaixo dela com o app normal: causa de negócio.
+  meta_conversao?: number;
 }
 
 export interface Visao {
@@ -45,6 +48,10 @@ export interface Visao {
   mix_versao: { valor: string; fracao: number }[];
   mix_sistema: { valor: string; fracao: number }[];
   mix_dia_semana: { valor: string; fracao: number }[];
+  // Veredito da Torre (técnica, dado, negócio ou sem desvio) e impacto estimado, guardados no snapshot.
+  diagnostico?: Analise['veredito'];
+  impacto?: Analise['impacto'];
+  avisos_dados?: Analise['dados'];
   causa_provavel: { etapa: string; nome: string; abertura_p95: number; desistencia_por_100: number | null; versao_mais_lenta: string | null; p95_versao_mais_lenta: number | null; texto: string } | null;
 }
 
@@ -66,7 +73,7 @@ export class Campanhas implements OnModuleInit {
   private lista: Campanha[] = [];
   private readonly arquivo = join(config.dadosDir, 'campanhas.json');
 
-  constructor(private readonly catalogo: Catalogo, private readonly fontes: Fontes) {}
+  constructor(private readonly catalogo: Catalogo, private readonly fontes: Fontes, private readonly torre: Torre) {}
 
   onModuleInit() {
     if (existsSync(this.arquivo)) this.lista = JSON.parse(readFileSync(this.arquivo, 'utf8'));
@@ -207,6 +214,65 @@ export class Campanhas implements OnModuleInit {
     };
   }
 
+  // Nome de negócio de cada etiqueta (para mostrar "Campanha de Verão" em vez de campanha_verao).
+  nomes(): Record<string, string> {
+    const m: Record<string, string> = {};
+    for (const c of [...this.lista].reverse()) m[c.etiqueta] = c.nome;
+    return m;
+  }
+
+  metasAtivas() {
+    return this.lista
+      .filter((c) => this.status(c) === 'ativa' && c.meta_conversao != null)
+      .map((c) => ({ etiqueta: c.etiqueta, nome: c.nome, meta: c.meta_conversao! }));
+  }
+
+  // Histórico: cada campanha com conversão, meta, problema e tipo de causa. Encerradas vêm do snapshot.
+  private cacheHistorico: { em: number; dados: Awaited<ReturnType<Campanhas['calcularHistorico']>> } | null = null;
+  async historico() {
+    if (this.cacheHistorico && Date.now() - this.cacheHistorico.em < 60_000) return this.cacheHistorico.dados;
+    const dados = await this.calcularHistorico();
+    this.cacheHistorico = { em: Date.now(), dados };
+    return dados;
+  }
+
+  private async calcularHistorico() {
+    const alvo = this.lista.filter((c) => this.status(c) !== 'planejada').slice(0, 12);
+    const linhas = await Promise.all(
+      alvo.map(async (c) => {
+        const v: Visao = c.snapshot ?? (await this.calcular(c).catch(() => null as unknown as Visao));
+        if (!v) return null;
+        const d = v.diagnostico;
+        const tipo = d?.tipo ?? (v.causa_provavel ? 'tecnica' : 'sem_desvio');
+        let problema = 'Nenhum';
+        if (tipo === 'tecnica') problema = d?.etapa_nome ? `${d.etapa_nome} lenta no ${d.segmentos_lentos.join(' e no ')}` : v.causa_provavel?.texto ?? 'Tela lenta';
+        else if (tipo === 'dado') problema = v.avisos_dados?.[0] ? `${v.avisos_dados[0].evento_nome} chegando ${br(v.avisos_dados[0].fracao * 100)}% do esperado` : 'Rastreamento com falha';
+        else if (tipo === 'negocio') problema = 'Conversão abaixo do normal com o app normal';
+        else if (tipo === 'sem_dados') problema = 'Sem dados no período';
+        if (tipo !== 'tecnica' && c.meta_conversao != null && v.conversao != null && v.conversao < c.meta_conversao && tipo !== 'dado') {
+          problema = d?.tipo === 'negocio' ? problema : 'Conversão abaixo da meta com o app normal';
+        }
+        return {
+          id: c.id,
+          nome: c.nome,
+          etiqueta: c.etiqueta,
+          canal: c.canal,
+          status: this.status(c),
+          inicio: v.janela.inicio,
+          fim: v.janela.fim,
+          horas: v.janela.horas,
+          conversao: v.conversao,
+          meta: c.meta_conversao ?? null,
+          tipo: tipo === 'sem_desvio' && c.meta_conversao != null && v.conversao != null && v.conversao < c.meta_conversao ? 'negocio' : tipo,
+          problema,
+          receita_perdida_brl: v.impacto?.receita_perdida_brl ?? null,
+          congelada: !!c.snapshot,
+        };
+      }),
+    );
+    return linhas.filter((x): x is NonNullable<typeof x> => !!x);
+  }
+
   // ---------- Cálculo a partir do Mimir (só agregados) ----------
   private async calcular(c: Campanha): Promise<Visao> {
     const j = this.catalogo.jornada(c.jornada);
@@ -229,6 +295,7 @@ export class Campanhas implements OnModuleInit {
       q(`sum by (os) (increase(app_sessao_inicio_total{${f}}[${janela}]))`),
       q(`sum(increase(app_crash_total{${f}}[${janela}]))`),
     ]);
+    const analise = await this.torre.analisar({ campanha: c.etiqueta }, seg, t);
     const passo = Math.max(300, Math.ceil(seg / 500));
     const serieSessoes = await this.fontes.promIntervalo(
       `sum(increase(app_sessao_inicio_total{${f}}[${passo}s]))`, Math.floor(inicioMs / 1000) + passo, t, passo,
@@ -309,6 +376,9 @@ export class Campanhas implements OnModuleInit {
       mix_sistema: mix(porSO, 'os'),
       mix_dia_semana: mixMapa(porDia),
       causa_provavel: causa,
+      diagnostico: analise.veredito,
+      impacto: analise.impacto,
+      avisos_dados: analise.dados,
     };
   }
 
@@ -339,6 +409,7 @@ function limpar(d: DadosCampanha): DadosCampanha {
     inicio: new Date(d.inicio).toISOString(),
     fim: new Date(d.fim).toISOString(),
     ...(d.objetivo?.trim() ? { objetivo: d.objetivo.trim() } : {}),
+    ...(d.meta_conversao != null ? { meta_conversao: d.meta_conversao } : {}),
   };
 }
 
