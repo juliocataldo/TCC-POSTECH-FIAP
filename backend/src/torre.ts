@@ -433,7 +433,8 @@ export class Torre {
       this.cfg.jornadas.map(async (x) => {
         if (x.id === this.cfg.jornada_campanha) {
           const v = analise.veredito;
-          const critico = v.tipo === 'tecnica' && (analise.conversao ?? 0) < (analise.conversao_normal ?? 0) * 0.6;
+          // Falha técnica confirmada (confiança alta) ou conversão muito abaixo do normal: crítico.
+          const critico = v.tipo === 'tecnica' && (v.confianca === 'alta' || (analise.conversao ?? 0) < (analise.conversao_normal ?? 0) * 0.6);
           return {
             id: x.id, nome: x.nome, conversao: analise.conversao, normal: analise.conversao_normal,
             status: critico ? 'critico' : v.tipo === 'tecnica' || v.tipo === 'negocio' ? 'atencao' : analise.conversao == null ? 'sem_dados' : 'normal',
@@ -521,9 +522,11 @@ export class Torre {
     ]);
     // Marca o primeiro instante em que uma campanha ou versão aparece (só se ela não existia no começo do período).
     const marcos: { t: number; tipo: 'campanha' | 'versao'; rotulo: string }[] = [];
+    // O Prometheus omite pontos vazios: compara com o primeiro ponto de qualquer série do período.
+    const inicioDados = Math.min(...[...porSO, ...campanhas, ...versoes].map((x) => x.pontos[0]?.[0] ?? Infinity));
     const primeiro = (s: { pontos: [number, number | null][] }) => {
-      const idx = s.pontos.findIndex(([, v]) => (v ?? 0) > 0.5);
-      return idx > 2 ? s.pontos[idx][0] : null;
+      const p = s.pontos.find(([, v]) => (v ?? 0) > 0.5);
+      return p && p[0] > inicioDados + passo * 2 ? p[0] : null;
     };
     for (const s of campanhas) {
       const t = primeiro(s);

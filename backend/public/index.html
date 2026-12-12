@@ -3,33 +3,15 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Jornadas do app · observabilidade de negócio</title>
+  <title>Torre de Controle de Marketing · observabilidade de negócio</title>
   <link rel="stylesheet" href="app.css">
   <script src="app.js" defer></script>
 </head>
 <body>
-  <header class="topo">
-    <div class="marca">
-      <span class="logo" aria-hidden="true">J</span>
-      <div>
-        <strong>Jornadas do app</strong>
-        <span class="sub">Observabilidade de negócio · XPTO</span>
-      </div>
-      <span class="selo">dados sintéticos</span>
-    </div>
-    <div id="sessao" class="acoes-topo" hidden>
-      <button id="alternar-lateral" class="icone" type="button" title="Mostrar ou esconder a barra lateral" aria-label="Barra lateral">☰</button>
-      <button id="alternar-transparencia" class="icone" type="button" title="Mostrar ou esconder a transparência técnica" aria-label="Transparência técnica">⟨/⟩</button>
-      <button id="alternar-tema" class="icone" type="button" title="Tema claro ou escuro" aria-label="Alternar tema">◐</button>
-      <span id="assistente-estado" class="ia-estado"></span>
-      <span id="perfil-atual" class="perfil"></span>
-      <button id="sair" class="link">Sair</button>
-    </div>
-  </header>
-
-  <main>
-    <!-- Login -->
-    <section id="tela-login" class="cartao login" hidden>
+  <!-- Login -->
+  <main id="tela-login" class="login" hidden>
+    <section class="card cartao-login">
+      <div class="marca-login"><span class="logo" aria-hidden="true">T</span><div><strong>Torre de Controle</strong><span class="lbl">Marketing · XPTO · dados sintéticos</span></div></div>
       <h1>Entrar</h1>
       <p class="sub">Escolha seu perfil e informe a chave de acesso do laboratório.</p>
       <form id="form-login">
@@ -44,92 +26,197 @@
         </label>
         <p class="sub">No laboratório, a chave fica no arquivo <code>.env</code> da pasta do projeto:
           <code>CHAVE_NEGOCIO</code> para o perfil Negócio e <code>CHAVE_TECNICO</code> para o Técnico.</p>
-        <button type="submit">Entrar</button>
+        <button type="submit" class="btn pri">Entrar</button>
         <p id="erro-login" class="erro" hidden></p>
       </form>
     </section>
+  </main>
 
-    <!-- Aplicação: barra lateral, centro e transparência técnica -->
-    <div id="tela-app" class="app" hidden>
-      <aside id="lateral" class="lateral">
-        <button id="novo-chat" type="button" class="novo-chat">+ Novo chat</button>
-        <nav class="abas" role="tablist">
-          <button type="button" role="tab" data-aba="chats">Chats</button>
-          <button type="button" role="tab" data-aba="painel" class="ativa">Painel</button>
-          <button type="button" role="tab" data-aba="perguntas">Perguntas</button>
-          <button type="button" role="tab" data-aba="campanhas">Campanhas</button>
-        </nav>
-        <div id="aba-chats" class="aba" hidden>
-          <ul id="lista-chats" class="lista-chats"></ul>
-          <p id="sem-chats" class="sub" hidden>Suas conversas aparecem aqui. Só você vê as suas.</p>
-          <button id="apagar-chats" type="button" class="link-discreto">Apagar todo o histórico</button>
-        </div>
-        <div id="aba-painel" class="aba">
-          <p class="sub">Indicadores, alertas e funil da jornada, atualizados a cada 30 s.</p>
-          <ul class="lista-chats">
-            <li><button type="button" data-ir="alertas" class="item">Alertas da jornada</button></li>
-            <li><button type="button" data-ir="cartoes" class="item">Os números que você acompanha</button></li>
-            <li><button type="button" data-ir="grafico" class="item">Conversão no tempo</button></li>
-            <li><button type="button" data-ir="funil" class="item">Funil da jornada</button></li>
-          </ul>
-        </div>
-        <div id="aba-campanhas" class="aba" hidden>
-          <p class="sub">Resultado de cada campanha no período dela, snapshot ao encerrar e comparação lado a lado.</p>
-          <ul id="lista-campanhas-lateral" class="lista-chats"></ul>
-        </div>
-        <div id="aba-perguntas" class="aba" hidden>
-          <p class="sub">Perguntas que o catálogo sabe responder. Clique para perguntar.</p>
-          <ul id="lista-perguntas" class="lista-chats"></ul>
-        </div>
-      </aside>
+  <div id="tela-app" class="torre" hidden>
+    <!-- Menu lateral -->
+    <aside class="menu">
+      <div class="marca"><span class="logo" aria-hidden="true">T</span><div class="so-aberto"><strong>Torre de Controle</strong><span>Marketing · XPTO</span></div></div>
+      <nav aria-label="Páginas">
+        <button type="button" class="nav ativa" data-pagina="visao" title="Visão geral"><span class="ico-nav" aria-hidden="true">◎</span><span class="so-aberto">Visão geral</span></button>
+        <button type="button" class="nav" data-pagina="saude" title="Saúde do app"><span class="ico-nav" aria-hidden="true">♥</span><span class="so-aberto">Saúde do app</span></button>
+        <button type="button" class="nav" data-pagina="impacto" title="Impacto em vendas"><span class="ico-nav" aria-hidden="true">$</span><span class="so-aberto">Impacto em vendas</span></button>
+        <button type="button" class="nav" data-pagina="historico" title="Histórico de campanhas"><span class="ico-nav" aria-hidden="true">≡</span><span class="so-aberto">Histórico de campanhas</span></button>
+        <button type="button" class="nav" data-pagina="alertas" title="Central de alertas"><span class="ico-nav" aria-hidden="true">!</span><span class="so-aberto">Central de alertas</span><span id="badge-alertas" class="badge" hidden></span></button>
+        <p class="lbl secao-menu so-aberto">Próximas ondas</p>
+        <button type="button" class="nav" data-pagina="custos" title="Custos (futuro)"><span class="ico-nav" aria-hidden="true">◔</span><span class="so-aberto">Custos <span class="chip futuro">Futuro</span></span></button>
+      </nav>
+      <div class="rodape-menu">
+        <button type="button" class="nav" id="alternar-tema" title="Tema claro ou escuro"><span class="ico-nav" aria-hidden="true">◐</span><span class="so-aberto" id="rotulo-tema">Modo escuro</span></button>
+        <button type="button" class="nav" id="recolher-menu" title="Recolher menu"><span class="ico-nav" aria-hidden="true">«</span><span class="so-aberto">Recolher menu</span></button>
+      </div>
+    </aside>
 
-      <div class="centro">
-      <div class="titulo-jornada">
+    <div class="principal">
+      <header class="topo">
         <div>
-          <h1 id="nome-jornada"></h1>
-          <p id="desc-jornada" class="sub"></p>
+          <div class="trilha"><span>Torre de Controle</span> / <strong id="trilha-pagina">Visão geral</strong></div>
+          <div class="sub" id="linha-status">Carregando…</div>
         </div>
-        <div class="controles">
-          <label>Período
-            <select id="periodo">
-              <option value="15m">Últimos 15 min</option>
-              <option value="1h" selected>Última hora</option>
-              <option value="6h">Últimas 6 h</option>
-              <option value="24h">Últimas 24 h</option>
-              <option value="7d">Últimos 7 dias</option>
-            </select>
-          </label>
-          <span id="filtros"></span>
+        <div class="acoes-topo">
+          <button type="button" id="selo-dados" class="chip selo ok" title="Saúde do rastreamento das campanhas">Dados: ok</button>
+          <button type="button" id="sino" class="ico" title="Central de alertas" aria-label="Central de alertas">🔔<span id="sino-n" class="badge mini" hidden></span></button>
+          <span id="assistente-estado" class="lbl ia-estado"></span>
+          <span id="avatar" class="avatar" title=""></span>
+          <button type="button" id="sair" class="btn fino">Sair</button>
         </div>
+      </header>
+
+      <div class="filtros-barra">
+        <label>Período
+          <select id="periodo">
+            <option value="15m">Últimos 15 min</option>
+            <option value="1h" selected>Última hora</option>
+            <option value="6h">Últimas 6 h</option>
+            <option value="24h">Últimas 24 h</option>
+            <option value="7d">Últimos 7 dias</option>
+          </select>
+        </label>
+        <span id="filtros" class="filtros"></span>
       </div>
 
-      <!-- Chat: tela principal -->
-      <section id="vista-chat" class="vista-chat" hidden>
-        <div id="conversa" class="conversa">
-          <div id="boas-vindas" class="boas-vindas">
-            <h2>Pergunte sobre a jornada</h2>
-            <p class="sub">Escreva em português. O assistente consulta só os indicadores do catálogo, sempre agregados, e responde com o número e o gráfico de onde ele saiu.</p>
-            <div id="assistente-iniciais" class="chips"></div>
-          </div>
+      <!-- 1. Visão geral -->
+      <section class="pagina" data-pagina="visao">
+        <h1 id="vg-titulo" class="manchete">Carregando…</h1>
+        <p class="sub" id="vg-sub"></p>
+        <div id="vg-veredito"></div>
+        <div id="vg-dados"></div>
+        <div id="vg-kpis" class="kpis"></div>
+        <div class="linha-titulo"><h2>Jornadas</h2><span class="sub">Conversão agora contra o normal</span></div>
+        <div id="vg-jornadas" class="grade-4"></div>
+        <div class="grade-2-1">
+          <section class="card">
+            <div class="linha-titulo sem-margem"><h2>Últimos alertas</h2><button type="button" class="btn fino" data-ir="alertas">Ver todos</button></div>
+            <div id="vg-alertas"></div>
+          </section>
+          <section class="card sugestao">
+            <p class="lbl">Próximo passo sugerido · a equipe decide</p>
+            <div id="vg-sugestao"></div>
+          </section>
         </div>
-        <p id="assistente-erro" class="erro" hidden></p>
-        <form id="form-pergunta" class="pergunta">
-          <input id="pergunta" name="pergunta" maxlength="300" minlength="3" required autocomplete="off" placeholder="Ex.: por que a campanha de verão está convertendo pouco?">
-          <button type="submit" id="enviar-pergunta">Perguntar</button>
-        </form>
-        <p class="sub aviso-ia">Não digite dados pessoais. E-mails, CPFs e telefones são removidos antes do envio.</p>
+        <div class="linha-titulo">
+          <h2>Os números que você acompanha</h2>
+          <button id="abrir-escolha" type="button" class="btn fino">Escolher indicadores</button>
+        </div>
+        <section id="escolha" class="card" hidden>
+          <p class="sub">Marque o que quer ver aqui. Indicadores novos aparecem quando o time técnico os cadastra.</p>
+          <div id="lista-escolha" class="lista-escolha"></div>
+          <button id="salvar-escolha" type="button" class="btn pri">Salvar escolha</button>
+        </section>
+        <div id="cartoes" class="cartoes"></div>
       </section>
 
-      <!-- Campanhas -->
-      <section id="vista-campanhas" class="vista-campanhas" hidden>
+      <!-- 2. Saúde do app -->
+      <section class="pagina" data-pagina="saude" hidden>
+        <h1 id="sa-titulo" class="manchete">Saúde do app</h1>
+        <p class="sub">Tempo para as telas abrirem, erros e travamentos, por sistema e versão. Mostra também se os dados das campanhas e os canais de disparo estão confiáveis.</p>
+        <div id="sa-kpis" class="kpis"></div>
+        <section class="card">
+          <div class="linha-titulo sem-margem"><h2 id="sa-grafico-titulo">Tempo para a tela abrir</h2><span class="sub" id="sa-grafico-sub"></span></div>
+          <div id="sa-grafico" class="grafico"></div>
+          <div id="sa-legenda" class="legenda"></div>
+        </section>
+        <div class="grade-1-2">
+          <section class="card">
+            <h2>Por versão e sistema</h2>
+            <p class="sub">Conversão da jornada da campanha. A barra mostra a fatia de clientes em cada versão.</p>
+            <div id="sa-versoes"></div>
+          </section>
+          <section class="card">
+            <h2>Telas das jornadas</h2>
+            <table class="t"><thead><tr><th>Tela</th><th>Jornada</th><th class="num"><span class="termo" data-termo="tempo_abrir">Tempo para abrir</span></th><th class="num">Erros por 100</th><th>Status</th></tr></thead><tbody id="sa-telas"></tbody></table>
+          </section>
+        </div>
+        <div class="grade-2">
+          <section class="card" id="rastreamento">
+            <h2><span class="termo" data-termo="rastreamento">Saúde do rastreamento</span></h2>
+            <p class="sub">Eventos das campanhas registrados na origem contra o que chegou à ferramenta de analytics.</p>
+            <table class="t"><thead><tr><th>Evento</th><th>Campanha</th><th class="num">Recebido</th><th>Status</th></tr></thead><tbody id="sa-rastreamento"></tbody></table>
+          </section>
+          <section class="card">
+            <h2>Saúde dos canais de disparo</h2>
+            <p class="sub">Mensagens entregues contra enviadas, inclusive e-mail de boleto.</p>
+            <table class="t"><thead><tr><th>Canal</th><th class="num">Enviadas</th><th class="num">Entregues</th><th>Status</th></tr></thead><tbody id="sa-canais"></tbody></table>
+          </section>
+        </div>
+
+        <section id="area-tecnica" hidden>
+          <div class="linha-titulo"><h2>Área técnica</h2><span class="chip info">Perfil técnico</span></div>
+          <section class="card">
+            <h2>Diagnóstico técnico</h2>
+            <div id="diagnostico"></div>
+          </section>
+          <section class="card">
+            <h2>Cadastrar um indicador no catálogo</h2>
+            <p class="sub">O indicador fica disponível para o negócio escolher. A consulta é PromQL sobre métricas <code>app_*</code>, deve usar <code>{{filtros}}</code> e <code>{{periodo}}</code> e devolver um único número.</p>
+            <form id="form-indicador" class="form-grade">
+              <label>Identificador <input name="id" required pattern="[a-z][a-z0-9_]{2,39}" placeholder="crashes_android"></label>
+              <label>Nome para o negócio <input name="nome" required minlength="3" maxlength="80" placeholder="Crashes no Android"></label>
+              <label class="largo">Pergunta que ele responde <input name="pergunta" required minlength="5" maxlength="200" placeholder="Quantas vezes o app fechou sozinho no Android?"></label>
+              <label>Formato
+                <select name="formato"><option value="numero">Número</option><option value="percentual">Percentual</option><option value="segundos">Segundos</option></select>
+              </label>
+              <label>Bom quando é
+                <select name="bom_quando"><option value="maior">Maior</option><option value="menor">Menor</option></select>
+              </label>
+              <label class="largo">Consulta
+                <textarea name="consulta" rows="3" required minlength="10" maxlength="1000"></textarea>
+              </label>
+              <p class="sub largo">Métricas disponíveis: <span id="metricas-disponiveis"></span></p>
+              <div class="largo acoes">
+                <button type="button" id="testar-indicador" class="btn fino">Testar</button>
+                <button type="submit" class="btn pri">Cadastrar</button>
+                <span id="resultado-indicador"></span>
+              </div>
+            </form>
+            <div id="cadastrados"></div>
+          </section>
+        </section>
+      </section>
+
+      <!-- 3. Impacto em vendas -->
+      <section class="pagina" data-pagina="impacto" hidden>
+        <h1 id="im-titulo" class="manchete">Impacto em vendas</h1>
+        <p class="sub" id="im-sub">Quanto a falha custou, com as premissas do cálculo à vista.</p>
+        <div id="im-kpis" class="kpis"></div>
+        <div class="grade-2-1">
+          <section class="card">
+            <h2>Funil com saúde das telas</h2>
+            <p class="sub">Quantos clientes avançaram em cada etapa, contra o normal, e em quanto tempo a tela abriu.</p>
+            <table class="t"><thead><tr><th>Etapa</th><th class="num">Clientes</th><th class="num">Avançaram</th><th class="num"><span class="termo" data-termo="normal">Normal</span></th><th class="num"><span class="termo" data-termo="tempo_abrir">Tempo para abrir</span> (normal)</th><th class="num">Erros por 100</th></tr></thead><tbody id="im-funil"></tbody></table>
+          </section>
+          <section class="card" id="im-diagnostico"></section>
+        </div>
+        <section class="card">
+          <div class="linha-titulo sem-margem"><h2>Falhas que mais custaram</h2><span class="sub" id="im-ranking-sub"></span></div>
+          <table class="t"><thead><tr><th>Campanha</th><th>Problema</th><th>Causa</th><th class="num">Receita perdida (estimativa)</th></tr></thead><tbody id="im-ranking"></tbody></table>
+        </section>
+      </section>
+
+      <!-- 4. Histórico de campanhas -->
+      <section class="pagina" data-pagina="historico" hidden>
+        <h1 class="manchete">Histórico de campanhas</h1>
+        <p class="sub">Cada campanha com conversão, meta, o problema detectado e o tipo de causa. Encerradas vêm do snapshot congelado.</p>
+        <section class="card">
+          <table class="t"><thead><tr><th>Campanha</th><th>Período</th><th class="num"><span class="termo" data-termo="conversao">Conversão</span></th><th class="num">Meta</th><th>Problema detectado</th><th>Causa</th></tr></thead><tbody id="hi-tabela"></tbody></table>
+        </section>
+        <section class="card insights">
+          <div class="linha-titulo sem-margem"><h2>Insights da IA</h2><span class="chip futuro">Próxima onda · fora do MVP</span></div>
+          <p class="sub">Padrões entre campanhas (por exemplo, "campanhas lançadas junto com versão nova do app convertem menos") vão aparecer aqui quando houver histórico suficiente. Hoje, pergunte ao assistente.</p>
+        </section>
+
         <div class="linha-titulo">
           <div>
-            <h2 class="sem-margem">Campanhas da jornada</h2>
-            <p class="sub">A campanha é contexto de negócio: nome, etiqueta de origem que o app já envia, período e canal. Nada muda no app.</p>
+            <h2 class="sem-margem">Gerenciar campanhas</h2>
+            <p class="sub">A campanha é contexto de negócio: nome, etiqueta de origem que o app já envia, período, canal e meta. Nada muda no app.</p>
           </div>
-          <button id="nova-campanha" type="button" hidden>+ Nova campanha</button>
+          <button id="nova-campanha" type="button" class="btn pri" hidden>+ Nova campanha</button>
         </div>
-        <form id="form-campanha" class="cartao form-grade" hidden>
+        <form id="form-campanha" class="card form-grade" hidden>
           <h2 class="largo" id="titulo-form-campanha">Nova campanha</h2>
           <label>Nome <input name="nome" required minlength="3" maxlength="80" placeholder="Campanha de Verão"></label>
           <label>Etiqueta de origem (UTM)
@@ -137,123 +224,123 @@
             <datalist id="etiquetas-vistas"></datalist>
           </label>
           <label>Canal <select name="canal" id="canal-campanha"></select></label>
-          <label>Objetivo (opcional) <input name="objetivo" maxlength="200" placeholder="Vender simulações de crédito"></label>
+          <label>Meta de conversão, em % (opcional) <input name="meta" type="number" min="0.1" max="100" step="0.1" placeholder="25"></label>
+          <label class="largo">Objetivo (opcional) <input name="objetivo" maxlength="200" placeholder="Vender simulações de crédito"></label>
           <label>Início <input name="inicio" type="datetime-local" required></label>
           <label>Fim <input name="fim" type="datetime-local" required></label>
-          <p class="sub largo">A etiqueta precisa ser a mesma que o app envia em <code>campanha</code>. Só campanhas no formato <code>campanha_&lt;nome&gt;</code> viram dimensão no Mimir; ao encerrar, o resultado fica guardado num snapshot.</p>
+          <p class="sub largo">A etiqueta precisa ser a mesma que o app envia em <code>campanha</code>. Só etiquetas no formato <code>campanha_&lt;nome&gt;</code> viram dimensão no Mimir. Abaixo da meta com o app normal, a Torre aponta causa provável de negócio.</p>
           <div class="largo acoes">
-            <button type="submit">Salvar</button>
-            <button type="button" id="cancelar-campanha" class="secundario">Cancelar</button>
+            <button type="submit" class="btn pri">Salvar</button>
+            <button type="button" id="cancelar-campanha" class="btn fino">Cancelar</button>
             <span id="erro-campanha" class="erro"></span>
           </div>
         </form>
-        <div class="cartao">
-          <table class="tabela-campanhas">
+        <section class="card">
+          <table class="t tabela-campanhas">
             <thead><tr><th></th><th>Campanha</th><th>Canal</th><th>Período</th><th>Status</th><th></th></tr></thead>
             <tbody id="tabela-campanhas"></tbody>
           </table>
           <div class="acoes">
-            <button id="comparar-campanhas" type="button" class="secundario" disabled>Comparar selecionadas</button>
+            <button id="comparar-campanhas" type="button" class="btn fino" disabled>Comparar selecionadas</button>
             <span class="sub">Marque 2 a 6 campanhas para comparar.</span>
           </div>
           <p id="erro-campanhas" class="erro" hidden></p>
-        </div>
+        </section>
         <div id="campanha-detalhe"></div>
       </section>
 
-      <!-- Painel -->
-      <section id="tela-painel">
-      <div id="campanha-no-ar" class="info" hidden></div>
-      <div id="alertas"></div>
-
-
-      <div class="linha-titulo">
-        <h2>Os números que você acompanha</h2>
-        <button id="abrir-escolha" class="secundario">Escolher indicadores</button>
-      </div>
-      <section id="escolha" class="cartao" hidden>
-        <p class="sub">Marque o que quer ver no topo do painel. Indicadores novos aparecem aqui quando o time técnico os cadastra.</p>
-        <div id="lista-escolha" class="lista-escolha"></div>
-        <button id="salvar-escolha">Salvar escolha</button>
-      </section>
-      <div id="cartoes" class="cartoes"></div>
-
-      <section class="cartao">
-        <h2 id="titulo-grafico"></h2>
-        <div id="grafico" class="grafico"></div>
-        <div id="legenda-grafico" class="legenda"></div>
-      </section>
-
-      <section class="cartao">
-        <h2>Onde os clientes ficam pelo caminho</h2>
-        <p class="sub">Cada etapa mostra quantos clientes viram a tela, quantos desistiram enquanto ela carregava e em quanto tempo ela abre para 95% deles.</p>
-        <div id="funil" class="funil"></div>
-      </section>
-
-      <section id="area-tecnica" hidden>
-        <section class="cartao">
-          <h2>Diagnóstico técnico</h2>
-          <div id="diagnostico"></div>
-        </section>
-        <section class="cartao">
-          <h2>Cadastrar um indicador no catálogo</h2>
-          <p class="sub">O indicador fica disponível para o negócio escolher. A consulta é PromQL sobre métricas <code>app_*</code>, deve usar <code>{{filtros}}</code> e <code>{{periodo}}</code> e devolver um único número.</p>
-          <form id="form-indicador" class="form-grade">
-            <label>Identificador <input name="id" required pattern="[a-z][a-z0-9_]{2,39}" placeholder="crashes_android"></label>
-            <label>Nome para o negócio <input name="nome" required minlength="3" maxlength="80" placeholder="Crashes no Android"></label>
-            <label class="largo">Pergunta que ele responde <input name="pergunta" required minlength="5" maxlength="200" placeholder="Quantas vezes o app fechou sozinho no Android?"></label>
-            <label>Formato
-              <select name="formato"><option value="numero">Número</option><option value="percentual">Percentual</option><option value="segundos">Segundos</option></select>
-            </label>
-            <label>Bom quando é
-              <select name="bom_quando"><option value="maior">Maior</option><option value="menor">Menor</option></select>
-            </label>
-            <label class="largo">Consulta
-              <textarea name="consulta" rows="3" required minlength="10" maxlength="1000"></textarea>
-            </label>
-            <p class="sub largo">Métricas disponíveis: <span id="metricas-disponiveis"></span></p>
-            <div class="largo acoes">
-              <button type="button" id="testar-indicador" class="secundario">Testar</button>
-              <button type="submit">Cadastrar</button>
-              <span id="resultado-indicador"></span>
-            </div>
-          </form>
-          <div id="cadastrados"></div>
-        </section>
-      </section>
-
-      <details class="cartao custo">
-        <summary>Quanto custa observar esta jornada <span class="sub">(estimativa)</span></summary>
-        <div id="custo"></div>
-      </details>
-
-      <p class="rodape sub" id="atualizado"></p>
-      </section>
-      </div>
-
-      <aside id="transparencia" class="transparencia">
-        <div class="linha-titulo sem-margem">
-          <h2>Transparência técnica</h2>
-          <button id="fechar-transparencia" type="button" class="icone" aria-label="Fechar">×</button>
+      <!-- 5. Central de alertas -->
+      <section class="pagina" data-pagina="alertas" hidden>
+        <h1 class="manchete">Central de alertas</h1>
+        <p class="sub">Tudo o que pede ação agora, com o impacto e quem deve agir.</p>
+        <div class="abas" role="tablist">
+          <button type="button" role="tab" class="aba ativa" data-tipo="">Todos</button>
+          <button type="button" role="tab" class="aba" data-tipo="App">Apps</button>
+          <button type="button" role="tab" class="aba" data-tipo="Campanha">Campanhas</button>
+          <button type="button" role="tab" class="aba" data-tipo="Dados">Dados</button>
+          <button type="button" role="tab" class="aba" data-tipo="Canal">Canais</button>
         </div>
-        <p id="transp-vazio" class="sub">Escolha uma resposta do chat para ver como ela foi calculada.</p>
-        <div id="transp-conteudo" hidden>
-          <details open>
-            <summary>Indicadores do catálogo</summary>
-            <ul id="transp-indicadores" class="transp-lista"></ul>
-          </details>
-          <details>
-            <summary>Consultas geradas pelo backend</summary>
-            <p class="sub">Montadas a partir dos templates do catálogo. O modelo de IA só escolhe indicador e filtros; ele não escreve consulta.</p>
-            <div id="transp-consultas"></div>
-          </details>
-          <details open>
-            <summary>Metadados</summary>
-            <dl id="transp-meta" class="transp-meta"></dl>
-          </details>
+        <div class="grade-2-1">
+          <div id="al-lista"></div>
+          <div>
+            <section class="card">
+              <h2>Onde receber os avisos</h2>
+              <ul class="lista-simples">
+                <li><strong>Nesta Torre</strong> <span class="chip ok">Ativo</span></li>
+                <li>E-mail do time <span class="chip futuro">Próxima onda</span></li>
+                <li>Canal do time no chat corporativo <span class="chip futuro">Próxima onda</span></li>
+              </ul>
+            </section>
+            <section class="card">
+              <h2>Regras ativas</h2>
+              <ul id="al-regras" class="lista-simples"></ul>
+            </section>
+          </div>
         </div>
-      </aside>
+      </section>
+
+      <!-- 6. Custos (futuro) -->
+      <section class="pagina" data-pagina="custos" hidden>
+        <h1 class="manchete">Custos <span class="chip futuro">Futuro</span></h1>
+        <p class="sub">Quanto custa observar esta jornada. Na proposta, o custo por jornada é da próxima onda; aqui fica a estimativa do laboratório.</p>
+        <section class="card"><div id="custo"></div></section>
+      </section>
+
+      <footer class="rodape sub"><span>Protótipo com dados sintéticos · Tech Challenge Fase 1</span><span id="atualizado"></span></footer>
     </div>
-  </main>
+
+    <!-- Assistente: botão flutuante e gaveta -->
+    <button type="button" id="abrir-chat" class="fab" title="Perguntar à IA" aria-label="Perguntar à IA">💬</button>
+    <aside id="chat" class="gaveta" hidden aria-label="Assistente">
+      <div class="gaveta-topo">
+        <div><strong>Pergunte à Torre</strong><div class="lbl">Responde com o dado, a fonte e o período</div></div>
+        <div class="acoes">
+          <button type="button" id="ver-historico" class="btn fino" title="Conversas anteriores">Histórico</button>
+          <button type="button" id="novo-chat" class="btn fino">Novo chat</button>
+          <button type="button" id="fechar-chat" class="ico" aria-label="Fechar">×</button>
+        </div>
+      </div>
+      <div id="historico-chats" class="historico-chats" hidden>
+        <ul id="lista-chats" class="lista-chats"></ul>
+        <p id="sem-chats" class="sub" hidden>Suas conversas aparecem aqui. Só você vê as suas.</p>
+        <button id="apagar-chats" type="button" class="link-discreto">Apagar todo o histórico</button>
+      </div>
+      <div id="conversa" class="conversa">
+        <div id="boas-vindas" class="boas-vindas">
+          <p class="sub">Escreva em português. O assistente consulta só o catálogo e os dados agregados, fala em causa provável e mostra de onde veio cada número.</p>
+          <div id="assistente-iniciais" class="chips"></div>
+        </div>
+      </div>
+      <details id="transparencia" class="transparencia">
+        <summary>Ver como calculei</summary>
+        <p id="transp-vazio" class="sub">Escolha uma resposta para ver as consultas por trás dela.</p>
+        <div id="transp-conteudo" hidden>
+          <p class="lbl">Indicadores do catálogo</p>
+          <ul id="transp-indicadores" class="transp-lista"></ul>
+          <p class="lbl">Consultas geradas pelo backend</p>
+          <p class="sub">Montadas a partir do catálogo. O modelo de IA só escolhe ferramenta, indicador e filtros; ele não escreve consulta.</p>
+          <div id="transp-consultas"></div>
+          <dl id="transp-meta" class="transp-meta"></dl>
+        </div>
+      </details>
+      <p id="assistente-erro" class="erro" hidden></p>
+      <form id="form-pergunta" class="pergunta">
+        <input id="pergunta" name="pergunta" maxlength="300" minlength="3" required autocomplete="off" placeholder="Ex.: por que a campanha de verão está convertendo pouco?">
+        <button type="submit" id="enviar-pergunta" class="btn pri">Perguntar</button>
+      </form>
+      <p class="sub aviso-ia">Não digite dados pessoais. E-mails, CPFs e telefones são removidos antes do envio.</p>
+    </aside>
+  </div>
+
+  <!-- Chamado pré-preenchido -->
+  <dialog id="dialogo-chamado" class="dialogo">
+    <div class="linha-titulo sem-margem"><h2>Acionar o time técnico</h2><button type="button" class="ico" id="fechar-chamado" aria-label="Fechar">×</button></div>
+    <p class="sub">Chamado pré-preenchido com a evidência. Nada é enviado automaticamente: copie e cole na ferramenta de chamados do time.</p>
+    <div id="chamado-conteudo"></div>
+    <div class="acoes">
+      <button type="button" id="copiar-chamado" class="btn pri">Copiar texto do chamado</button>
+      <span id="chamado-copiado" class="sub"></span>
+    </div>
+  </dialog>
 </body>
 </html>
