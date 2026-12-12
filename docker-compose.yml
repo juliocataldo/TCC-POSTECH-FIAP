@@ -103,7 +103,7 @@ services:
     environment:
       OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4318
       SESSOES_POR_SEGUNDO: ${SESSOES_POR_SEGUNDO:-6}
-      CICLO_MINUTOS: ${CICLO_MINUTOS:-30}
+      CICLO_MINUTOS: ${CICLO_MINUTOS:-40}
       TRACE_AMOSTRAGEM: ${TRACE_AMOSTRAGEM:-0.1}
     depends_on:
       - otel-collector

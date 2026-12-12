@@ -16,7 +16,7 @@ import { OTLPTraceExporter } from '@opentelemetry/exporter-trace-otlp-proto';
 import { OTLPMetricExporter } from '@opentelemetry/exporter-metrics-otlp-proto';
 import { OTLPLogExporter } from '@opentelemetry/exporter-logs-otlp-proto';
 
-import { fasePara, CENARIO } from './cenario.js';
+import { fasePara, CENARIO, CAMPANHAS } from './cenario.js';
 import { lognormal, sortear, escolher, poisson } from './aleatorio.js';
 
 diag.setLogger(new DiagConsoleLogger(), DiagLogLevel.WARN);
@@ -31,7 +31,7 @@ const numero = (nome, padrao, min, max) => {
 };
 const ENDPOINT = (process.env.OTEL_EXPORTER_OTLP_ENDPOINT ?? 'http://localhost:4318').replace(/\/$/, '');
 const SESSOES_POR_SEGUNDO = numero('SESSOES_POR_SEGUNDO', 6, 0.1, 200);
-const CICLO_MINUTOS = numero('CICLO_MINUTOS', 30, 3, 24 * 60);
+const CICLO_MINUTOS = numero('CICLO_MINUTOS', 40, 3, 24 * 60);
 const TRACE_AMOSTRAGEM = numero('TRACE_AMOSTRAGEM', 0.1, 0, 1);
 
 // ---------- Providers OpenTelemetry (um recurso por "serviço" simulado) ----------
@@ -97,14 +97,31 @@ const mTtfd = meter.createHistogram('app.tela.ttfd', {
   description: 'Time to full display: tempo até a tela ficar utilizável',
   unit: 's',
 });
+const mErro = meter.createCounter('app.requisicao.erro', { description: 'Erros de requisição vistos pelo app por etapa', unit: '{erro}' });
+// Saúde do rastreamento (F11): o que o backend registrou (referência) contra o que chegou pela ferramenta de analytics.
+const mRastEsperado = meter.createCounter('app.rastreamento.esperado', { description: 'Eventos de campanha registrados na origem (referência)', unit: '{evento}' });
+const mRastRecebido = meter.createCounter('app.rastreamento.recebido', { description: 'Eventos de campanha que chegaram à ferramenta de analytics', unit: '{evento}' });
+// Saúde dos canais de disparo (F17).
+const mCanalEnviado = meter.createCounter('app.canal.enviado', { description: 'Mensagens enviadas por canal', unit: '{mensagem}' });
+const mCanalEntregue = meter.createCounter('app.canal.entregue', { description: 'Mensagens entregues por canal', unit: '{mensagem}' });
 
 // ---------- Simulação de uma sessão ----------
 const ETAPAS = CENARIO.etapas;
 
+function sortearCampanha(fase) {
+  let r = Math.random();
+  for (const c of fase.campanhas) {
+    if (r < c.fracao) return c.id;
+    r -= c.fracao;
+  }
+  return 'organico';
+}
+
 function simularSessao(fase) {
-  const campanha = fase.campanha && sortear(fase.fracaoCampanha) ? fase.campanha : 'organico';
+  const campanha = sortearCampanha(fase);
+  const extra = CAMPANHAS[campanha] ?? {};
   const os = sortear(fase.fracaoAndroid ?? CENARIO.fracaoAndroid) ? 'android' : 'ios';
-  const versaoApp = escolher(fase.versoes);
+  const versaoApp = escolher(fase.versoes[os]);
   const attrsBase = { campanha, os, versao_app: versaoApp };
   const comTrace = sortear(TRACE_AMOSTRAGEM);
 
@@ -116,16 +133,18 @@ function simularSessao(fase) {
   for (let i = 0; i < ETAPAS.length; i++) {
     const etapa = ETAPAS[i];
     // Intenção de seguir para a etapa (independe de técnica: interesse do cliente).
-    if (i > 0 && !sortear(etapa.intencao)) break;
+    if (i > 0 && !sortear(extra.intencao?.[etapa.id] ?? etapa.intencao)) break;
 
-    const lenta = etapa.id === CENARIO.etapaProblema && fase.versoesLentas.includes(versaoApp);
-    const mediana = lenta ? CENARIO.ttfdLentoMediana * (os === 'android' ? 1.1 : 0.9) : etapa.ttfdMediana;
-    const ttfd = Math.min(lognormal(mediana, lenta ? 0.18 : 0.35), 120);
-    const attrs = { ...attrsBase, etapa: etapa.id };
+    // Só a versão Android publicada com o endpoint novo fica lenta: o iOS segue normal.
+    const lenta = etapa.id === CENARIO.etapaProblema && os === 'android' && fase.versoesLentas.includes(versaoApp);
+    const mediana = lenta ? CENARIO.ttfdLentoMediana : etapa.ttfdMediana;
+    const ttfd = Math.min(lognormal(mediana, lenta ? 0.18 : 0.3), 120);
+    const attrs = { ...attrsBase, jornada: CENARIO.jornada, etapa: etapa.id };
+    if (sortear(lenta ? 0.012 : 0.004)) mErro.add(1, attrs);
 
     // Paciência do cliente: exponencial com média de N segundos.
     const paciencia = -Math.log(1 - Math.random()) * CENARIO.pacienciaMediaSegundos;
-    const crash = sortear(etapa.crash * (lenta && os === 'android' ? 4 : 1));
+    const crash = sortear(etapa.crash * (lenta ? 4 : 1));
 
     if (crash) {
       const instante = Math.random() * ttfd;
@@ -145,6 +164,49 @@ function simularSessao(fase) {
   }
 
   if (comTrace || passos.some((p) => p.resultado === 'crash')) emitirTraceELogs(attrsBase, passos, comTrace);
+
+  // Eventos de rastreamento da campanha: referência contra o que chegou à ferramenta de analytics.
+  const comprou = passos.some((p) => p.etapa.id === '5_compra' && p.resultado === 'exibida');
+  const eventos = [];
+  if (campanha !== 'organico') eventos.push('origem_clique');
+  if (sortear(CENARIO.rastreamento.instalacao)) eventos.push('instalacao');
+  if (sortear(extra.desinstalacao ?? CENARIO.rastreamento.desinstalacao)) eventos.push('desinstalacao');
+  if (comprou) eventos.push('compra');
+  for (const evento of eventos) {
+    const a = { campanha, evento };
+    mRastEsperado.add(1, a);
+    if (sortear(extra.rastreamentoRecebido?.[evento] ?? 0.99)) mRastRecebido.add(1, a);
+  }
+
+  simularJornadasCurtas(fase, attrsBase);
+  simularCanais(fase, campanha);
+}
+
+// Login, cadastro e pagamento: jornadas curtas, só início, sucesso e erros (visão geral, F1).
+function simularJornadasCurtas(fase, attrsBase) {
+  for (const j of CENARIO.jornadasCurtas) {
+    if (!sortear(j.porSessao)) continue;
+    const ajuste = fase[j.id === 'login' ? 'login' : j.id] ?? {};
+    const base = { ...attrsBase, jornada: j.id };
+    mEtapa.add(1, { ...base, etapa: j.inicio });
+    mTtfd.record(Math.min(lognormal(1.3, 0.3), 60), { ...base, etapa: j.inicio });
+    if (sortear(ajuste.erro ?? j.erro)) mErro.add(1, { ...base, etapa: j.inicio });
+    if (sortear(ajuste.sucesso ?? j.sucesso)) {
+      mEtapa.add(1, { ...base, etapa: j.fim });
+      mTtfd.record(Math.min(lognormal(1.1, 0.3), 60), { ...base, etapa: j.fim });
+    }
+  }
+}
+
+// Mensagens de e-mail, push e SMS. A campanha é atribuída ao canal dela; o resto é transacional (orgânico).
+function simularCanais(fase, campanha) {
+  for (const [canal, c] of Object.entries(CENARIO.canais)) {
+    if (!sortear(c.porSessao)) continue;
+    const origem = CAMPANHAS[campanha]?.canal === canal ? campanha : 'organico';
+    const a = { canal, campanha: origem };
+    mCanalEnviado.add(1, a);
+    if (sortear(fase.canais?.[canal] ?? c.entrega)) mCanalEntregue.add(1, a);
+  }
 }
 
 function emitirTraceELogs(attrsBase, passos, comTrace) {
