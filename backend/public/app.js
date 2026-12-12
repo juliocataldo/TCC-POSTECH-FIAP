@@ -274,8 +274,8 @@ async function atualizarVisao() {
   $('#vg-kpis').replaceChildren(
     kpi(termo('conversao', 'Conversão das campanhas'), pct(r.conversao),
       difPts == null ? 'sem normal para comparar' : `${difPts < 0 ? '▼' : '▲'} ${num(Math.abs(difPts), 1)} pts contra o normal`, difPts != null && difPts < -1 ? 'ruim' : 'bom'),
-    kpi(termo('receita_risco', 'Receita em risco agora'), r.impacto ? `${reais(r.impacto.receita_perdida_brl / horas)}/h` : 'R$ 0',
-      r.impacto ? 'estimativa, premissas fictícias' : 'sem desistência acima do normal', r.impacto ? 'ruim' : ''),
+    kpi(termo('receita_risco', 'Receita em risco por hora'), r.impacto ? `${reais(r.impacto.receita_perdida_brl / horas)}/h` : 'R$ 0',
+      r.impacto ? `média do período, premissas fictícias` : 'sem desistência acima do normal', r.impacto ? 'ruim' : ''),
     kpi('Alertas abertos', num(r.alertas_abertos.total), r.alertas_abertos.criticos ? `${r.alertas_abertos.criticos} crítico(s)` : 'nenhum crítico', r.alertas_abertos.criticos ? 'ruim' : ''),
     kpi('Causa provável', v.tipo === 'sem_desvio' ? '—' : CAUSA[v.tipo]?.[0] ?? '—', v.confianca ? `confiança ${v.confianca}` : 'sem desvio relevante'),
     kpi(termo('sessoes_sem_travamento', 'Sessões sem travamento'), pct(r.sessoes_sem_travamento, 2), 'meta: acima de 99,5%',

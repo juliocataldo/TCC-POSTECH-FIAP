@@ -1,29 +1,34 @@
-# Assistente de IA do painel de negócio
+# Assistente de IA da Torre de Controle
 
 O assistente responde em português perguntas como "por que a campanha de verão está convertendo
 pouco?" com um número, um gráfico, uma explicação curta e perguntas relacionadas. Ele é uma camada
 de conveniência sobre o catálogo de jornadas. O centro da solução continua sendo o catálogo: a IA não
 tem acesso a nada que o catálogo não exponha.
 
-Prints: `docs/prints/07` a `09` (primeira versão, dentro do painel) e `10` a `12` (layout atual).
+Prints: `docs/prints/07` a `12` (versões anteriores) e `docs/prints/torre-chat.png` (layout da Torre de Controle).
 
 ## Layout
 
-A tela inicial é o Painel; o chat abre pela barra lateral. A barra lateral tem o botão "Novo chat" e três abas: **Chats** (histórico
-de conversas do perfil), **Painel** (alertas, indicadores escolhidos, gráfico e funil, como antes) e
-**Perguntas** (as perguntas sugeridas e a pergunta de negócio de cada indicador do catálogo). À direita,
-o painel recolhível **Transparência técnica** mostra, para a resposta selecionada:
+Na Torre de Controle (Proposta v2.1) o assistente abre por um **botão flutuante**, em qualquer página,
+numa gaveta à direita. A gaveta tem "Novo chat", o **histórico** de conversas do perfil e perguntas
+sugeridas ("Foi técnico, de dado ou de negócio? Quanto custou?"). Cada resposta mostra fonte, período e
+horário. **Ver como calculei** abre, para a resposta selecionada:
 
 - os indicadores do catálogo usados;
 - cada ferramenta chamada, com parâmetros, e as consultas PromQL que o backend gerou, com fonte
   (Mimir), tipo, séries retornadas e tempo;
-- metadados: provedor e modelo, tempo total, rodadas do modelo, número de consultas, séries,
-  tipo de gráfico, tokens e se veio do cache.
+- metadados: provedor e modelo, tempo total, rodadas do modelo, número de consultas, tokens e se veio
+  do cache.
+
+Os botões "Perguntar à IA" da Visão geral e do Impacto em vendas abrem a gaveta já com a pergunta.
+O assistente fala sempre em "causa provável", cita a confiança e avisa que valores em reais são
+estimativas com premissas fictícias; os números são os mesmos que o painel mostra, porque vêm das mesmas
+funções do backend (`torre.ts`).
 
 As consultas exibidas são registradas no ponto em que o backend chama o Mimir (`fontes.ts`, via
 `AsyncLocalStorage`), então são exatamente as que rodaram; nenhuma é texto do modelo. Isso sustenta o
 argumento de camada semântica: o negócio vê a pergunta, o indicador do catálogo e a consulta técnica
-lado a lado. O topo tem tema claro e escuro, o perfil logado e o botão sair.
+lado a lado.
 
 ## Histórico de conversas
 
@@ -75,6 +80,8 @@ Auditoria /data/auditoria-assistente.jsonl (sem o texto da pergunta)
 | `listar_campanhas` | Campanhas cadastradas pelo negócio, com status e se já têm snapshot |
 | `consultar_campanha` | Resultado de uma campanha no período dela (ou o snapshot congelado, se encerrada) |
 | `comparar_campanhas` | 2 a 6 campanhas lado a lado, normalizadas por volume, com o diagnóstico de cada uma |
+| `diagnosticar_jornada` | Veredito (técnica, dado, negócio ou sem desvio) com confiança e evidências, funil com o normal de cada etapa e impacto estimado com as premissas |
+| `saude_rastreamento_e_canais` | Eventos de campanha esperados contra recebidos, avisos de dado quebrado e entrega de e-mail, push e SMS |
 
 O orquestrador só repassa ao modelo ferramentas marcadas como somente leitura. O servidor MCP roda no
 mesmo processo do backend; ele pode ser exposto por HTTP na fase 4 para outros clientes MCP sem mudar

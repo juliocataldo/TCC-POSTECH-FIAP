@@ -246,6 +246,8 @@ export class Campanhas implements OnModuleInit {
         const tipo = d?.tipo ?? (v.causa_provavel ? 'tecnica' : 'sem_desvio');
         let problema = 'Nenhum';
         if (tipo === 'tecnica') problema = d?.etapa_nome ? `${d.etapa_nome} lenta no ${d.segmentos_lentos.join(' e no ')}` : v.causa_provavel?.texto ?? 'Tela lenta';
+        // Uma campanha pode ter mais de um problema: o dado quebrado aparece junto da causa técnica.
+        if (tipo === 'tecnica' && v.avisos_dados?.[0]) problema += `; ${v.avisos_dados[0].evento_nome.toLowerCase()} chegando ${br(v.avisos_dados[0].fracao * 100)}% do esperado`;
         else if (tipo === 'dado') problema = v.avisos_dados?.[0] ? `${v.avisos_dados[0].evento_nome} chegando ${br(v.avisos_dados[0].fracao * 100)}% do esperado` : 'Rastreamento com falha';
         else if (tipo === 'negocio') problema = 'Conversão abaixo do normal com o app normal';
         else if (tipo === 'sem_dados') problema = 'Sem dados no período';
